@@ -231,8 +231,8 @@ This is the planned layout and may shift as the build progresses.
 Requirements: a current Node.js LTS release and Git.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/fakt.git
-cd fakt
+git clone https://github.com/akanjiolayinka/FAKT.git
+cd FAKT
 npm ci --ignore-scripts
 cp .env.example .env     # then fill in your keys
 npm run dev

@@ -171,6 +171,19 @@ Tokens cost money and latency, and every wasted token is also a larger prompt-in
 - Use fixtures and a fake provider so the demo can run offline and tests cost no tokens.
 - Do not run long-lived dev servers from an agent session. Tell the owner the command instead.
 - Commit in small steps with clear messages. Never force-push. Never commit secrets.
+- **Git identity and pushes.** The repository is `https://github.com/akanjiolayinka/FAKT` (remote `origin`, branch `main`). Every commit and push must be made as the owner, using the identity already set in their own git config (currently `TADSTech <TADSTech@users.noreply.github.com>`) and their own stored credentials (Git Credential Manager).
+  - Before committing, run `git config user.name` and `git config user.email`. Before pushing, run `git remote -v`. If the identity is missing, different from the above, or the remote is not the URL above, stop and ask.
+  - Never set or change git config, never pass `-c user.name=...`, `--author`, or `GIT_AUTHOR_*` / `GIT_COMMITTER_*` overrides, and never add a co-author trailer for an agent.
+  - Never embed a token or password in a remote URL, never use credentials from environment variables, other accounts, or other tools, and never create new credentials.
+  - Never push to a different remote or fork. If the push is rejected for authentication, stop and tell the owner instead of trying another way in.
+- **Commit and push after every fix or feature.** The owner has given a standing instruction: when a fix or feature is done, from a small change up to a decent-sized one, commit it and push it to `origin main` straight away. Do not batch up work, and do not wait to be asked.
+  - Done means the type check and relevant tests pass, and the core path (`paste a claim -> report`) still works. Do not push a broken build.
+  - One logical change per commit, with a clear message in the form `feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`, or `test: ...`.
+  - Stage files by name, never `git add -A` or `git add .`. Check `git status` and the staged diff first, and make sure no secret, `.env`, upload, or generated file is included.
+  - Use a plain `git push origin main`. Never `--force`, `--force-with-lease`, `--no-verify`, or a rewrite of pushed history.
+  - If the push is rejected because the remote has new commits, run `git pull --rebase origin main`, re-run the checks, then push. If there is a conflict you cannot resolve safely, stop and ask.
+  - After pushing, tell the owner in one line what was pushed (commit message and short hash).
+  - The identity rules above still apply to every push.
 - When a decision is non-obvious, add two lines to `docs/decisions.md`: what, and why.
 - If a request would weaken security, accessibility, or honesty rules above, say so and propose an alternative.
 
