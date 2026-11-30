@@ -1,0 +1,18 @@
+import type { Investigation } from "./types.ts";
+
+/** What the browser is allowed to see of a stored investigation. */
+export function toPublic(inv: Investigation) {
+  return {
+    id: inv.id,
+    createdAt: inv.createdAt,
+    status: inv.status,
+    step: inv.step,
+    error: inv.error,
+    input: { kind: inv.input.kind, text: inv.input.text, url: inv.input.url, truncated: inv.input.truncated ?? false },
+    sha256: inv.sha256,
+    claims: inv.claims,
+    report: inv.report,
+  };
+}
+
+export const NO_STORE = { "Cache-Control": "no-store" };

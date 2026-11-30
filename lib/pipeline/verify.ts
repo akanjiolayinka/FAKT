@@ -1,0 +1,84 @@
+import type { Claim, ClaimResult, Evidence, Label, Report, Stance } from "../types.ts";
+import type { Retrieved } from "./retrieve.ts";
+
+const LABELS: Label[] = ["supported", "contradicted", "misleading", "inconclusive", "review"];
+const STANCES: Stance[] = ["supports", "contradicts", "context"];
+
+const isLabel = (v: unknown): v is Label => typeof v === "string" && (LABELS as string[]).includes(v);
+const isStance = (v: unknown): v is Stance => typeof v === "string" && (STANCES as string[]).includes(v);
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+export class BadModelOutput extends Error {}
+
+export function inconclusiveReport(reason: string, claims: Claim[], now = new Date()): Report {
+  return {
+    label: "inconclusive",
+    summary: "We could not reach a reliable conclusion.",
+    explanation: `${reason} Please check the official election authority before you share this.`,
+    perClaim: claims.map((c) => ({ claimId: c.id, label: "inconclusive" as Label, note: "Not enough reliable evidence.", evidence: [] })),
+    gaps: ["No evidence was reviewed for this result."],
+    checkedAt: now.toISOString(),
+  };
+}
+
+/**
+ * Turns the model's JSON into a Report. Every evidence row is rebuilt from what we actually
+ * retrieved, so a source the model made up cannot appear. Labels are checked against stances.
+ */
+export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[], now = new Date()): Report {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end < start) throw new BadModelOutput("no_json");
+  let obj: Record<string, unknown>;
+  try {
+    obj = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    throw new BadModelOutput("bad_json");
+  }
+  if (!Array.isArray(obj.c)) throw new BadModelOutput("bad_shape");
+
+  const byRef = new Map(retrieved.map((r) => [r.ref, r]));
+  const perClaim: ClaimResult[] = [];
+
+  for (const claim of claims) {
+    const item = (obj.c as Record<string, unknown>[]).find((x) => x && x.i === claim.id);
+    const evidence: Evidence[] = [];
+    const used = new Set<string>();
+    if (item && Array.isArray(item.e)) {
+      for (const e of item.e as Record<string, unknown>[]) {
+        const r = typeof e?.r === "string" ? byRef.get(e.r) : undefined;
+        if (!r || r.claimId !== claim.id || used.has(r.ref)) continue; // drop citations we never retrieved
+        used.add(r.ref);
+        evidence.push({
+          claimId: claim.id,
+          source: r.source,
+          url: r.url,
+          date: r.date,
+          excerpt: r.excerpt,
+          stance: isStance(e.st) ? e.st : "context",
+        });
+      }
+    }
+    let label: Label = item && isLabel(item.l) ? item.l : "inconclusive";
+    let note = str(item?.n, 200);
+    const has = (s: Stance) => evidence.some((e) => e.stance === s);
+    if ((label === "supported" && !has("supports")) || (label === "contradicted" && !has("contradicts"))) {
+      label = "inconclusive";
+      note = "The evidence we could verify does not settle this.";
+    }
+    perClaim.push({ claimId: claim.id, label, note: note || "No note.", evidence });
+  }
+
+  let overall: Label = isLabel(obj.o) ? obj.o : "inconclusive";
+  const labels = perClaim.map((p) => p.label);
+  if (overall === "supported" && !labels.includes("supported")) overall = "inconclusive";
+  if (overall === "contradicted" && !labels.includes("contradicted")) overall = "inconclusive";
+  if (labels.includes("supported") && labels.includes("contradicted")) overall = "misleading";
+
+  const summary = str(obj.s, 200);
+  const explanation = str(obj.x, 700);
+  if (!summary || !explanation) throw new BadModelOutput("missing_text");
+  const gaps = (Array.isArray(obj.g) ? obj.g : []).map((g) => str(g, 200)).filter(Boolean).slice(0, 4);
+
+  return { label: overall, summary, explanation, perClaim, gaps, checkedAt: now.toISOString() };
+}

@@ -31,6 +31,7 @@ export type Report = {
   perClaim: ClaimResult[];
   gaps: string[];
   checkedAt: string;
+  demo?: boolean;
 };
 
 export type Input = { kind: "text" | "url"; text?: string; url?: string; truncated?: boolean };
@@ -47,3 +48,4 @@ export type Investigation = {
   tokens: number;
   error?: string;
 };
+
