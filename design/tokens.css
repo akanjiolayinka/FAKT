@@ -1,0 +1,113 @@
+/* Every raw style value in FAKT lives here and nowhere else. See design.md. */
+:root {
+  color-scheme: dark;
+
+  /* Colour */
+  --bg: #0b0b0c;
+  --surface: #151517;
+  --surface-raised: #1d1d20;
+  --hairline: #26262a;
+  --edge: #6b6b72;
+  --text: #f5f5f2;
+  --text-2: #a1a1a6;
+  --text-3: #8a8a90;
+  --action: #ffffff;
+  --on-action: #000000;
+  --focus: #6cb6ff;
+  --scrim: rgb(0 0 0 / 0.6);
+
+  /* Assessment states */
+  --ok: #4ade80;
+  --bad: #ff6b6b;
+  --warn: #f5b942;
+  --neutral: #b4b4ba;
+  --info: #6cb6ff;
+
+  /* Type families */
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-title: "Inter Tight", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale (mobile) */
+  --text-hero: 2.5rem;
+  --text-title: 1.75rem;
+  --text-heading: 1.25rem;
+  --text-card-title: 1.0625rem;
+  --text-body: 1rem;
+  --text-card: 0.9375rem;
+  --text-button: 0.9375rem;
+  --text-small: 0.8125rem;
+
+  --lh-hero: 1.02;
+  --lh-title: 1.1;
+  --lh-heading: 1.2;
+  --lh-card-title: 1.25;
+  --lh-body: 1.5;
+  --lh-card: 1.45;
+  --lh-small: 1.4;
+
+  --ls-hero: -0.035em;
+  --ls-title: -0.025em;
+  --ls-heading: -0.015em;
+  --ls-card-title: -0.01em;
+  --ls-body: 0;
+  --ls-small: 0.005em;
+
+  --weight-body: 400;
+  --weight-title: 500;
+
+  /* Space (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: 7rem;
+  --section-gap: var(--space-8);
+  --page-margin: 1.25rem;
+
+  /* Layout */
+  --page-max: 70rem;
+  --reading-max: 40rem;
+
+  /* Shape */
+  --radius-card: 1.25rem;
+  --radius-input: 0.875rem;
+  --radius-sheet: 1.75rem;
+  --radius-pill: 999px;
+
+  /* Controls */
+  --control-height: 3.25rem;
+  --target-min: 2.75rem;
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* Elevation and layers */
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
+  --z-nav: 10;
+  --z-sheet: 20;
+
+  /* Motion */
+  --dur-fast: 150ms;
+  --dur-sheet: 250ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --text-hero: 4rem;
+    --text-title: 2.5rem;
+    --text-heading: 1.5rem;
+    --text-card-title: 1.125rem;
+    --text-body: 1.0625rem;
+    --text-card: 1rem;
+    --text-button: 1rem;
+    --text-small: 0.875rem;
+    --section-gap: var(--space-9);
+    --page-margin: 2rem;
+  }
+}
