@@ -1,0 +1,49 @@
+export type Label = "supported" | "contradicted" | "misleading" | "inconclusive" | "review";
+export type Stance = "supports" | "contradicts" | "context";
+export type Status = "running" | "done" | "error";
+export type Step = "reading" | "sources" | "comparing" | "done";
+
+export const LABELS: Record<Label, string> = {
+  supported: "Supported by Evidence",
+  contradicted: "Contradicted by Evidence",
+  misleading: "Misleading / Missing Context",
+  inconclusive: "Inconclusive",
+  review: "Under Review",
+};
+
+export type Claim = { id: string; text: string; query: string };
+
+export type Evidence = {
+  claimId: string;
+  source: string;
+  url: string;
+  date?: string;
+  excerpt: string;
+  stance: Stance;
+};
+
+export type ClaimResult = { claimId: string; label: Label; note: string; evidence: Evidence[] };
+
+export type Report = {
+  label: Label;
+  summary: string;
+  explanation: string;
+  perClaim: ClaimResult[];
+  gaps: string[];
+  checkedAt: string;
+};
+
+export type Input = { kind: "text" | "url"; text?: string; url?: string; truncated?: boolean };
+
+export type Investigation = {
+  id: string;
+  createdAt: string;
+  status: Status;
+  step: Step;
+  input: Input;
+  sha256: string;
+  claims: Claim[];
+  report?: Report;
+  tokens: number;
+  error?: string;
+};

@@ -1,0 +1,26 @@
+function int(name: string, fallback: number): number {
+  const raw = process.env[name];
+  const n = raw === undefined || raw === "" ? NaN : Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+export function getConfig() {
+  return {
+    dev: process.env.NODE_ENV !== "production",
+    mode: process.env.PROVIDER_MODE === "live" ? ("live" as const) : ("fake" as const),
+    llmBaseUrl: process.env.LLM_BASE_URL ?? "",
+    llmApiKey: process.env.LLM_API_KEY ?? "",
+    modelExtract: process.env.LLM_MODEL_EXTRACT ?? "",
+    modelCompare: process.env.LLM_MODEL_COMPARE ?? "",
+    searchApiKey: process.env.SEARCH_API_KEY ?? "",
+    maxClaims: int("MAX_CLAIMS", 3),
+    maxSourcesPerClaim: int("MAX_SOURCES_PER_CLAIM", 4),
+    maxInputChars: int("MAX_INPUT_CHARS", 4000),
+    dailyTokenCap: int("DAILY_SPEND_CAP_TOKENS", 200000),
+    maxUploadBytes: int("MAX_UPLOAD_MB", 10) * 1024 * 1024,
+    retentionDays: int("REPORT_RETENTION_DAYS", 7),
+    excerptChars: 300,
+  };
+}
+
+export type Config = ReturnType<typeof getConfig>;
