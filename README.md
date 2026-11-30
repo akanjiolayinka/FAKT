@@ -152,7 +152,7 @@ Security is part of the product and part of the pitch. The highlights below are 
 
 **The supply chain**
 
--   Three runtime dependencies to start (`next`, `react`, `react-dom`). Exact versions, committed lockfile, `npm ci --ignore-scripts`, `npm audit` in CI.
+-   Three runtime dependencies to start (`next`, `react`, `react-dom`). Exact versions, committed `bun.lock`, `bun install --frozen-lockfile --ignore-scripts`, `bun audit` in CI.
 
 Short retention, a real "delete this report" action, and logs that never hold submission content complete the privacy story. See [`docs/threat-model.md`](docs/threat-model.md) once it exists.
 
@@ -193,7 +193,7 @@ Chosen for a small attack surface, few dependencies and a demo that does not bre
   AI and search          Provider-agnostic adapters using built-in `fetch`. No vendor SDKs
   Storage                `node:sqlite` or a simple file store behind a `Store` interface
   Validation             Hand-written schema checks
-  Tests                  `node --test` and the TypeScript compiler
+  Package manager        **Bun** (install, scripts, tests)
   Hashing, URLs, crypto  Platform built-ins (`crypto`, `URL`)
   Deployment             A Node host that can run Next.js, with secrets in environment variables
 
@@ -228,14 +228,14 @@ This is the planned layout and may shift as the build progresses.
 
 ## Getting started
 
-Requirements: a current Node.js LTS release and Git.
+Requirements: [Bun](https://bun.sh), a current Node.js LTS release (Next.js runs on it), and Git.
 
 ```bash
 git clone https://github.com/akanjiolayinka/FAKT.git
 cd FAKT
-npm ci --ignore-scripts
+bun install --frozen-lockfile --ignore-scripts
 cp .env.example .env     # then fill in your keys
-npm run dev
+bun run dev
 ```
 
 The app runs at `http://localhost:3000`.

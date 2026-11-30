@@ -49,7 +49,8 @@ Fewer moving parts means a smaller attack surface and a demo that does not break
 - **Storage:** the simplest thing that survives the demo. Prefer Node's built-in `node:sqlite` or a single file store behind a `Store` interface so it can be swapped later. Add a hosted database only if deployment forces it.
 - **Auth:** skip for the core path. If added, use the host's session cookie mechanism, not a new auth library.
 - **Validation:** hand-written schema checks in `lib/validate.ts`. No validation library unless a hand-written check becomes unreadable.
-- **Tests:** Node's built-in test runner (`node --test`) and TypeScript's type checker. Add Playwright only if the demo needs a recorded end-to-end run, and pin it.
+- **Package manager and scripts: Bun.** Use `bun` for everything: `bun install`, `bun add`, `bun run`, `bun test`, `bunx`. Never use npm, yarn or pnpm, and never commit `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`. The lockfile is `bun.lock`. Next.js itself keeps running on Node unless we decide otherwise in `docs/decisions.md`.
+- **Tests:** Bun's built-in test runner (`bun test`, files in `tests/`) and TypeScript's type checker. Add Playwright only if the demo needs a recorded end-to-end run, and pin it.
 
 If this stack conflicts with the README (FastAPI, Supabase, Celery, shadcn), follow this file. Record any deviation in `docs/decisions.md` with the reason in two lines.
 
@@ -73,10 +74,10 @@ AGENTS.md
 
 ## Dependencies
 
-- **Default answer to "add a package?" is no.** Prefer the platform: `fetch`, `crypto`, `URL`, `node:test`, CSS, native `<dialog>`, `<details>`, and form elements.
+- **Default answer to "add a package?" is no.** Prefer the platform: `fetch`, `crypto`, `URL`, `bun:test`, CSS, native `<dialog>`, `<details>`, and form elements.
 - Allowed runtime dependencies at the start: `next`, `react`, `react-dom`. Dev: `typescript`, `@types/node`, `@types/react`. Anything else needs a reason in `docs/decisions.md` that names what it replaces and who maintains it.
 - Before adding one, check: maintainers, last release, download count, install scripts, transitive dependency count, and whether 30 lines of our own code would do. Reject packages with install scripts unless unavoidable.
-- Exact versions only (no `^` or `~`). Commit the lockfile. Install with `npm ci --ignore-scripts`. Run `npm audit` in CI and before the demo.
+- Exact versions only (no `^` or `~`). Commit the lockfile. Install with `bun install --frozen-lockfile --ignore-scripts`, and add packages with `bun add --exact`. Run `bun audit` in CI and before the demo. Bun does not run dependency install scripts unless a package is listed in `trustedDependencies`; keep that list empty unless a reason is recorded in `docs/decisions.md`.
 - No dependency pulled from a git URL or a tarball. No packages that fetch code at runtime.
 - No third-party scripts, analytics, fonts CDN, or tag managers on any page. Host everything ourselves.
 
@@ -116,7 +117,7 @@ Treat security as part of the product. The demo shows it. Write a one-page `docs
 
 ### Supply chain and operations
 
-- CI runs `npm ci --ignore-scripts`, type-check, tests, and `npm audit --audit-level=high`.
+- CI runs `bun install --frozen-lockfile --ignore-scripts`, type-check, `bun test`, and `bun audit --audit-level=high`.
 - Enable branch protection and 2FA on the repository and every provider account. Rotate any key that was ever pasted into chat or committed.
 - Review every dependency change in a pull request as if it were code.
 
@@ -189,11 +190,11 @@ Tokens cost money and latency, and every wasted token is also a larger prompt-in
 
 ## Demo readiness checklist
 
-- [ ] Clean checkout runs with `npm ci --ignore-scripts` and one start command.
+- [ ] Clean checkout runs with `bun install --frozen-lockfile --ignore-scripts` and one start command (`bun run dev`).
 - [ ] A recorded fallback path works with no network (fixtures and fake provider).
 - [ ] Core path works on a real phone: paste, wait with clear progress, read the report, open a source.
 - [ ] Three prepared demo claims: one supported, one contradicted, one inconclusive.
 - [ ] `/security` page is accurate and the headers shown on it are the real ones.
-- [ ] No console errors, no third-party requests (check the network tab), `npm audit` clean at high severity.
+- [ ] No console errors, no third-party requests (check the network tab), `bun audit` clean at high severity.
 - [ ] Tokens per investigation and cost per investigation are known and stated in the pitch.
 - [ ] A 60-second script exists: problem, paste, report, security angle.
