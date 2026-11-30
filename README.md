@@ -1,861 +1,350 @@
 # FAKT
 
-### AI-Powered Electoral Misinformation Intelligence Platform
+### A secure, explainable verifier for electoral claims
 
 **Tagline:** Investigate. Verify. Know the Facts.
 
-FAKT is an AI-powered platform designed to help citizens, journalists,
-researchers, and election-monitoring organisations investigate
-suspicious electoral information.
+FAKT helps people check suspicious electoral information before they share it. Paste a message or a link, and FAKT extracts the claims, finds relevant sources, compares them with the evidence, and writes a plain-language report with links you can open and check yourself.
 
-Users can submit text, images, videos, documents, or URLs. FAKT analyses
-the submitted material, extracts verifiable claims, searches relevant
-sources, compares the claims with available evidence, and produces an
-explainable assessment with links to supporting material.
+It is built for the **AI4Elections Hackathon 2026**. What sets it apart is that it is not just another verifier: it is a **secure** one, from the website itself to the recordings you upload.
 
-FAKT is being developed for the **AI4Elections Hackathon 2026**. Its
-focus is responsible, evidence-led electoral information
-verification---not political persuasion or automated accusations.
-
-> **Important:** FAKT is an investigative aid, not an authority that can
-> declare every claim true or false. Its assessments depend on the
-> quality, relevance, and freshness of available evidence. When evidence
-> is insufficient or conflicting, FAKT should say so.
+> **Important:** FAKT is an investigative aid, not an authority. Its assessments depend on the quality, relevance and freshness of the evidence it can find. When evidence is insufficient or conflicting, FAKT says so.
 
 ------------------------------------------------------------------------
 
-## Table of Contents
+## Contents
 
--   [The Problem](#the-problem)
--   [Our Solution](#our-solution)
--   [How FAKT Works](#how-fakt-works)
--   [Core Features](#core-features)
--   [Assessment Labels](#assessment-labels)
--   [Technology Stack](#technology-stack)
--   [System Architecture](#system-architecture)
--   [Planned Repository Structure](#planned-repository-structure)
--   [Getting Started](#getting-started)
--   [Environment Variables](#environment-variables)
--   [API Overview](#api-overview)
--   [Responsible AI, Safety, and
-    Privacy](#responsible-ai-safety-and-privacy)
--   [Development Roadmap](#development-roadmap)
+-   [The problem](#the-problem)
+-   [What FAKT does](#what-fakt-does)
+-   [Hackathon scope](#hackathon-scope)
+-   [How an investigation works](#how-an-investigation-works)
+-   [Assessment labels](#assessment-labels)
+-   [Security](#security)
+-   [Cost and token discipline](#cost-and-token-discipline)
+-   [Design principles](#design-principles)
+-   [Technology](#technology)
+-   [Repository structure](#repository-structure)
+-   [Getting started](#getting-started)
+-   [Configuration](#configuration)
+-   [API](#api)
+-   [Responsible AI and privacy](#responsible-ai-and-privacy)
+-   [Roadmap](#roadmap)
 -   [Contributing](#contributing)
 -   [Disclaimer](#disclaimer)
 
+Building with an AI agent or as a new contributor? Read [`AGENTS.md`](AGENTS.md) first and [`design.md`](design.md) before touching any screen.
+
 ------------------------------------------------------------------------
 
-## The Problem
+## The problem
 
-During election periods, misleading information can spread quickly
-through social media, messaging platforms, websites, and other channels.
-Examples include:
+During election periods, misleading information spreads quickly through social media, messaging apps and websites. Common examples:
 
--   False announcements about election dates or procedures.
--   Old photographs or videos shared as if they show current events.
+-   False announcements about election dates, procedures or polling locations.
+-   Old photos or videos shared as if they show current events.
 -   Edited images and videos presented without context.
 -   Impersonation of electoral institutions.
--   Misleading claims about candidates, polling locations, or election
-    activities.
--   Unverified reports circulated before they can be independently
-    checked.
+-   Unverified reports that circulate before anyone can check them.
 
-People often lack the time, tools, or reliable sources needed to
-investigate these claims. A simple AI-generated answer is not enough:
-users need to understand **what was checked, which sources were
-consulted, and why an assessment was reached**.
+People rarely have the time or tools to investigate. A bare AI answer is not enough either: users need to see **what was checked, which sources were used, and why** an assessment was reached. And a tool people trust with sensitive material has to be safe to use in the first place.
 
-## Our Solution
+## What FAKT does
 
-FAKT brings claim analysis, source discovery, media inspection, and
-evidence comparison into one investigation workflow.
+-   **Extracts checkable claims** from pasted text or a link.
+-   **Finds sources**, preferring official electoral bodies, public records and credible reporting.
+-   **Compares claims with evidence** and says whether it supports, contradicts, adds context, or is not enough.
+-   **Explains the result** in two to four plain sentences, then shows the evidence with excerpts, dates and links.
+-   **Admits uncertainty.** "Inconclusive" is a valid, respectable answer.
+-   **Protects what you send.** Uploads are validated and stripped of metadata, and every submission gets a SHA-256 fingerprint shown in the report.
 
-Rather than relying on an AI model's unsupported opinion, FAKT aims to
-connect each assessment to traceable evidence. It distinguishes between
-evidence that supports a claim, evidence that contradicts it, and
-situations where the available information is not enough to reach a
-conclusion.
+### Who it is for
 
-### Who FAKT is for
-
--   **Citizens** who want to check suspicious electoral messages before
-    sharing them.
--   **Journalists and fact-checkers** who need help finding relevant
-    material and organising evidence.
--   **Election observers and civil society organisations** that
-    investigate public claims and reports.
--   **Researchers** studying electoral information and misinformation
-    trends.
+Citizens checking a message before sharing it, journalists and fact-checkers organising evidence, election observers and civil society groups, and researchers.
 
 ------------------------------------------------------------------------
 
-## How FAKT Works
+## Hackathon scope
 
-A typical investigation follows these stages:
+This is a hackathon project. We deliver **one core feature end to end**, polished, plus a few demoable extras. We do not build everything.
 
-1.  **Submit information**\
-    A user submits text, an image, a video, a document, or a URL.
+### Core feature
 
-2.  **Process the submission**\
-    FAKT identifies the input type, extracts readable text, and prepares
-    media for analysis.
+**Submit a claim (text or URL) and get an evidence-linked report.**
 
-3.  **Extract factual claims**\
-    The language-processing component identifies checkable claims, named
-    entities, dates, locations, and relevant context.
-
-4.  **Find relevant sources**\
-    The retrieval component searches configured sources, prioritising
-    authoritative and relevant material such as official electoral
-    publications and credible reporting.
-
-5.  **Analyse media where applicable**\
-    Image and video processing can extract text, inspect metadata,
-    identify visual content, and search for similar material in
-    available reference collections.
-
-6.  **Compare claims with evidence**\
-    The evidence-analysis component assesses whether retrieved material
-    supports, contradicts, or contextualises each claim. It also
-    identifies gaps and conflicting evidence.
-
-7.  **Generate an investigation report**\
-    FAKT presents an assessment, a plain-language explanation, source
-    links, relevant excerpts, timestamps where available, and
-    limitations.
-
-8.  **Allow human review**\
-    Sensitive, uncertain, or high-impact cases can be referred for
-    review. A reviewer can add context or correct an automated analysis.
-
-``` text
-                    USER SUBMISSION
-                           |
-                           v
-                  INPUT PROCESSING
-                           |
-                           v
-                    CLAIM EXTRACTION
-                           |
-                 +---------+---------+
-                 |                   |
-                 v                   v
-          SOURCE RETRIEVAL      MEDIA ANALYSIS
-                 |                   |
-                 +---------+---------+
-                           |
-                           v
-                  EVIDENCE COMPARISON
-                           |
-                           v
-                  REPORT GENERATION
-                           |
-                           v
-                 EXPLAINABLE RESULT
-                           |
-                           v
-                   HUMAN REVIEW
-                    (when needed)
+```text
+paste text or link -> extract claims -> find sources -> compare -> report with links and a plain "why"
 ```
 
-------------------------------------------------------------------------
+### Demoable extras, in priority order
 
-## Core Features
+1.  **Recording or image intake with an integrity proof.** Upload a screenshot or short recording. FAKT strips metadata, hashes the file, shows the hash in the report, and extracts text or a transcript where cheap. It reports what it examined and never claims a recording is authentic or fake.
+2.  **Security page (`/security`).** What we do, shown live: real response headers, no third-party scripts, what is stored and for how long.
+3.  **Report sharing.** An unguessable link and a one-tap copy of the summary.
+4.  **History.** A list of previous checks.
 
-The features below describe the intended product scope. Features should
-be marked as implemented in the application only after they have been
-built and tested.
+### Not in this version
 
-### 1. Multimodal Submission
+Analytics dashboard, human review workflow, full video frame analysis, reverse image search, multi-user roles, background job queues. The data model leaves room for them, but we are not building them now.
 
-Users can submit different kinds of electoral information:
-
--   Text copied from messages or social media posts.
--   Images and screenshots.
--   Videos.
--   Publicly accessible URLs.
--   PDF and other supported documents.
-
-The application validates uploads, enforces file-size and type limits,
-and processes files safely.
-
-### 2. AI-Powered Claim Extraction
-
-FAKT identifies the factual statements that can be investigated.
-
-It aims to extract:
-
--   The main claim.
--   People and organisations mentioned.
--   Dates and locations.
--   Relevant events.
--   The type of claim.
--   Search queries that can help locate evidence.
-
-Breaking a long message into individual claims helps avoid treating a
-complicated post as one indivisible statement.
-
-### 3. Intelligent Source Retrieval
-
-FAKT searches configured sources for material relevant to the extracted
-claims.
-
-Potential source categories include:
-
--   Official electoral institution publications.
--   Government and public-sector announcements.
--   Electoral laws, regulations, and public documents.
--   Established news organisations.
--   Reputable fact-checking organisations.
--   Other relevant, attributable public sources.
-
-Sources are assessed using factors such as authority, relevance,
-publication date, and directness. A source's presence in search results
-does not automatically make it reliable.
-
-### 4. Evidence-Based Claim Analysis
-
-FAKT compares each claim with retrieved evidence and identifies whether
-the evidence:
-
--   Supports the claim.
--   Contradicts the claim.
--   Adds important context.
--   Is insufficient to establish the claim.
-
-The report should explain the relationship between the evidence and the
-claim. It should not produce a confident verdict when the evidence is
-weak, outdated, unrelated, or conflicting.
-
-### 5. Image Investigation
-
-For image submissions, the planned pipeline can include:
-
--   Optical Character Recognition (OCR) to extract visible text.
--   Image metadata inspection where metadata is available.
--   Visual content analysis.
--   Perceptual-hash or embedding-based similarity search against
-    available reference images.
--   Identification of possible editing or manipulation indicators.
-
-These checks can help investigators find leads, but they cannot
-independently prove that an image is authentic or manipulated.
-
-### 6. Video Investigation
-
-For supported video submissions, FAKT can:
-
--   Extract selected frames.
--   Transcribe available audio.
--   Extract visible text.
--   Analyse selected frames for relevant visual content.
--   Search for similar frames in available reference collections.
--   Compare the video's claims with retrieved public information.
-
-Video analysis should report which frames and audio segments were
-examined. It should not imply that every second of a video has been
-verified if only selected frames were processed.
-
-### 7. Evidence-Linked Investigation Reports
-
-Each report is designed to include:
-
--   The submitted material.
--   Extracted claims.
--   Overall assessment.
--   Plain-language explanation.
--   Supporting and contradicting evidence.
--   Source names and links.
--   Publication dates, where available.
--   Relevant excerpts.
--   Confidence or evidence-strength indicators.
--   Limitations and unresolved questions.
-
-Users should be able to open the original sources and inspect the
-evidence themselves.
-
-### 8. Investigation History
-
-Authenticated users can view previous investigations, their processing
-status, and generated reports. Access controls should ensure that
-private submissions are not visible to other users.
-
-### 9. Analytics Dashboard
-
-A dashboard can summarise platform activity, including:
-
--   Number of investigations submitted.
--   Investigations by input type.
--   Assessment-label distribution.
--   Common claim categories.
--   Processing status.
--   Trends over time.
-
-Dashboard statistics must be calculated from actual platform records.
-They must not be presented as national election statistics or as proof
-of the prevalence of misinformation.
-
-### 10. Human Review
-
-A reviewer workflow can allow authorised people to:
-
--   Inspect the original submission.
--   Review extracted claims.
--   Open the cited sources.
--   Correct extraction errors.
--   Add context or notes.
--   Record a review outcome.
-
-Automated assessments and human-reviewed conclusions should be clearly
-distinguished.
+Status is tracked in [Roadmap](#roadmap). A feature is marked done only after it is built and tested.
 
 ------------------------------------------------------------------------
 
-## Assessment Labels
+## How an investigation works
 
-FAKT should use careful, evidence-based labels rather than forcing every
-investigation into a true-or-false result.
+1.  **Submit.** The person pastes text or a link (or uploads a file, in the extra).
+2.  **Prepare.** Code, not AI, cleans the text, detects the input type, validates it, and fingerprints it.
+3.  **Extract claims.** One model call returns up to three checkable claims and search queries.
+4.  **Find sources.** A search API returns candidates. Code ranks them by authority, relevance and date, and pulls the few relevant sentences from the top sources.
+5.  **Compare.** One model call weighs each claim against the evidence and drafts the report fields.
+6.  **Verify citations.** Code drops any cited source or excerpt that was not actually retrieved.
+7.  **Report.** The answer comes first, then the explanation, then the evidence, then what could not be checked.
 
-  -----------------------------------------------------------------------
-  Label                               Meaning
-  ----------------------------------- -----------------------------------
-  **Supported by Evidence**           The available reliable evidence
-                                      supports the claim.
+```text
+  SUBMIT -> PREPARE (code) -> EXTRACT CLAIMS (AI call 1) -> FIND SOURCES (search + code)
+        -> COMPARE (AI call 2) -> VERIFY CITATIONS (code) -> REPORT
+```
 
-  **Contradicted by Evidence**        Relevant, reliable evidence
-                                      conflicts with the claim.
-
-  **Misleading / Missing Context**    The material may contain a factual
-                                      element but omits or distorts
-                                      important context.
-
-  **Inconclusive**                    There is not enough reliable
-                                      evidence to reach a responsible
-                                      conclusion.
-
-  **Under Review**                    The investigation needs additional
-                                      checks or human review.
-  -----------------------------------------------------------------------
-
-An unusual image, a suspicious account, a missing official statement, or
-disagreement between sources is not by itself proof that a claim is
-false.
+Deterministic code handles validation, permissions, ranking, hashing and citation checks. The model is used only where language understanding is needed.
 
 ------------------------------------------------------------------------
 
-## Technology Stack
+## Assessment labels
 
-The stack below is selected to balance AI capability, development speed,
-maintainability, and ease of deployment during a hackathon.
+FAKT does not force every claim into true or false.
 
-  -----------------------------------------------------------------------
-  Layer                   Technology              Purpose
-  ----------------------- ----------------------- -----------------------
-  Frontend                **Next.js +             Responsive web
-                          TypeScript**            application and
-                                                  dashboard
+  Label                              Meaning
+  ---------------------------------- -------------------------------------------------------
+  **Supported by Evidence**          Reliable evidence supports the claim.
+  **Contradicted by Evidence**       Relevant, reliable evidence conflicts with the claim.
+  **Misleading / Missing Context**   Part may be accurate, but important context is missing.
+  **Inconclusive**                   Not enough reliable evidence for a responsible answer.
+  **Under Review**                   Needs more checks.
 
-  UI                      **Tailwind CSS +        Consistent, accessible
-                          shadcn/ui**             interface
-
-  Backend API             **Python + FastAPI**    Investigation APIs and
-                                                  application logic
-
-  Data validation         **Pydantic**            Validated request and
-                                                  response schemas
-
-  Main database           **PostgreSQL**          Users, submissions,
-                                                  claims, sources, and
-                                                  reports
-
-  Vector search           **pgvector**            Semantic retrieval of
-                                                  evidence
-
-  Background jobs         **Celery + Redis**      Asynchronous media and
-                                                  investigation tasks
-
-  File storage            **Supabase Storage**    Uploaded files and
-                                                  processed media
-
-  Authentication          **Supabase Auth**       User authentication and
-                                                  session management
-
-  LLM integration         **Provider-agnostic     Claim extraction,
-                          model adapter**         structured analysis,
-                                                  and report drafting
-
-  Embeddings              **Sentence Transformers Semantic
-                          or a hosted embedding   representations for
-                          model**                 retrieval
-
-  Web search              **A search API such as  Discovery of relevant
-                          Tavily or Brave         public sources
-                          Search**                
-
-  OCR                     **PaddleOCR**           Text extraction from
-                                                  images
-
-  Image/video processing  **OpenCV + FFmpeg**     Image inspection and
-                                                  video frame extraction
-
-  Speech-to-text          **Whisper**             Transcription of
-                                                  supported audio
-
-  Image similarity        **Perceptual hashing +  Finding visually
-                          CLIP embeddings**       similar reference
-                                                  material
-
-  Testing                 **Pytest + Playwright** Backend and end-to-end
-                                                  tests
-
-  Deployment              **Vercel + Render, with Hackathon-friendly
-                          Supabase and Redis      deployment
-                          hosting**               
-  -----------------------------------------------------------------------
-
-### Why this combination?
-
--   **Next.js and TypeScript** provide a productive foundation for a
-    polished web application.
--   **FastAPI** works naturally with Python's AI, NLP, and
-    computer-vision ecosystem.
--   **PostgreSQL with pgvector** keeps structured records and vector
-    search in one database, reducing infrastructure complexity.
--   **Celery and Redis** allow longer investigations and
-    media-processing jobs to run outside normal HTTP requests.
--   **Supabase** provides managed PostgreSQL, authentication, and file
-    storage, reducing the amount of infrastructure the team must
-    maintain.
--   **OpenCV, FFmpeg, PaddleOCR, and Whisper** cover practical
-    media-processing needs without requiring a custom model for every
-    task.
-
-For the hackathon, start with text investigations and evidence
-retrieval. Add image and video processing as separate capabilities once
-the core workflow is reliable. Avoid trying to train a large model from
-scratch within the competition timeline.
+Each label is shown as a word plus a symbol, never colour alone. An unusual image, a suspicious account, or a missing official statement is not by itself proof that a claim is false.
 
 ------------------------------------------------------------------------
 
-## System Architecture
+## Security
 
-FAKT is organised into a frontend, an API backend, an asynchronous
-processing layer, and data services.
+Security is part of the product and part of the pitch. The highlights below are binding rules in [`AGENTS.md`](AGENTS.md).
 
-### Frontend
+**The website**
 
-The Next.js application provides:
+-   Strict Content Security Policy with per-request nonces, HSTS, `nosniff`, no-referrer, a locked-down Permissions Policy, and no framing.
+-   No third-party scripts, analytics, fonts or tag managers. Everything is self-hosted.
+-   Secrets stay on the server. Nothing sensitive reaches the browser or the logs.
+-   User and fetched text is always rendered as text, never as HTML.
 
--   Landing page.
--   User authentication.
--   Investigation submission form.
--   Investigation progress view.
--   Investigation report page.
--   Investigation history.
--   Analytics dashboard.
--   Reviewer interface.
+**Links and files**
 
-### Backend
+-   Submitted URLs pass an SSRF guard: public `http(s)` only, private and metadata addresses blocked, redirects re-checked, size and time capped.
+-   Uploads are checked by content (magic bytes), size-limited, stripped of metadata such as GPS, stored under random names, and never rendered inline.
+-   Every submission gets a SHA-256 fingerprint so a report can be matched to the exact file later.
+-   Endpoints are rate limited.
 
-The FastAPI service handles:
+**The AI**
 
--   Authentication and authorisation checks.
--   Submission validation.
--   Claim extraction.
--   Investigation orchestration.
--   Source retrieval.
--   Evidence analysis.
--   Report generation.
--   Database operations.
+-   Fetched pages, OCR text and transcripts are treated as untrusted data, never as instructions.
+-   Model output must be valid structured JSON, or the result becomes "Inconclusive".
+-   Every source in a report must come from something we actually retrieved. Invented citations are dropped.
+-   The model has no access to secrets, the network or the filesystem.
 
-### Investigation pipeline
+**The supply chain**
 
-The pipeline is divided into specialised components:
+-   Three runtime dependencies to start (`next`, `react`, `react-dom`). Exact versions, committed lockfile, `npm ci --ignore-scripts`, `npm audit` in CI.
 
-1.  **Claim extraction component** --- converts submitted content into
-    structured, checkable claims.
-2.  **Source retrieval component** --- discovers and retrieves relevant
-    public material.
-3.  **Media analysis component** --- processes images, documents, and
-    video where supported.
-4.  **Evidence analysis component** --- compares claims with retrieved
-    evidence.
-5.  **Report component** --- creates a structured, source-linked
-    investigation report.
-
-These components can use LLMs where language understanding is needed,
-but deterministic code should handle validation, permissions, file
-processing, source metadata, and other tasks that do not require an LLM.
-
-### Data layer
-
--   PostgreSQL stores application records.
--   pgvector stores and searches evidence embeddings.
--   Supabase Storage stores uploaded and processed files.
--   Redis manages background-job queues and short-lived task state.
-
-### Important engineering principle
-
-The system should store the original source URL, retrieval timestamp,
-publication date when known, relevant excerpt, and source metadata for
-every evidence item. This makes investigations easier to reproduce and
-review.
+Short retention, a real "delete this report" action, and logs that never hold submission content complete the privacy story. See [`docs/threat-model.md`](docs/threat-model.md) once it exists.
 
 ------------------------------------------------------------------------
 
-## Planned Repository Structure
+## Cost and token discipline
 
-``` text
+AI calls cost money and add latency, and extra text in a prompt is extra attack surface. So:
+
+-   At most **two model calls** per investigation. No agent loops.
+-   Hard caps on input length, claims, searches, sources and excerpt size.
+-   Snippets first. Code extracts relevant sentences before the model sees a page.
+-   A small, cheap model for extraction. Short, fixed prompts with compact JSON output.
+-   Results are cached by normalised claim and by URL.
+-   Token counts are logged per call, and a daily spend cap returns a clear "busy" message instead of failing silently.
+
+------------------------------------------------------------------------
+
+## Design principles
+
+Typography, accessibility and ease of use matter more than feature count. Mobile first, dark, photo-led and calm. The full rules, scale and palette are in [`design.md`](design.md).
+
+-   Small, consistent type scale. Straight titles, no italics. Tighter spacing on larger type.
+-   WCAG 2.2 AA at minimum, 44 px touch targets, full keyboard support.
+-   Plain, specific, calm writing. No fear language and no decorative badges.
+-   Every raw style value lives in `design/tokens.css`. Screens compose a small kit and never invent styles.
+
+------------------------------------------------------------------------
+
+## Technology
+
+Chosen for a small attack surface, few dependencies and a demo that does not break.
+
+  Layer                  Choice
+  ---------------------- ------------------------------------------------------------
+  App and API            One **Next.js** app (App Router, TypeScript, route handlers)
+  Styling                Plain CSS from design tokens. No Tailwind or component library
+  AI and search          Provider-agnostic adapters using built-in `fetch`. No vendor SDKs
+  Storage                `node:sqlite` or a simple file store behind a `Store` interface
+  Validation             Hand-written schema checks
+  Tests                  `node --test` and the TypeScript compiler
+  Hashing, URLs, crypto  Platform built-ins (`crypto`, `URL`)
+  Deployment             A Node host that can run Next.js, with secrets in environment variables
+
+Larger pieces from the original plan (a separate Python service, Supabase, Celery and Redis, pgvector, PaddleOCR, Whisper, CLIP) are deferred. We will add one only when a specific feature needs it, with the reason recorded in `docs/decisions.md`.
+
+------------------------------------------------------------------------
+
+## Repository structure
+
+```text
 fakt/
-|
-├── frontend/
-│   ├── app/
-│   │   ├── dashboard/
-│   │   ├── investigate/
-│   │   ├── reports/
-│   │   ├── history/
-│   │   └── review/
-│   ├── components/
-│   ├── hooks/
-│   ├── lib/
-│   ├── types/
-│   └── public/
-|
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   └── routes/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   │   ├── claim_extraction/
-│   │   │   ├── source_retrieval/
-│   │   │   ├── evidence_analysis/
-│   │   │   ├── media_analysis/
-│   │   │   └── report_generation/
-│   │   ├── workers/
-│   │   └── main.py
-│   ├── tests/
-│   └── requirements.txt
-|
-├── docs/
-│   ├── architecture.md
-│   └── api.md
-|
+├── app/                    pages and route handlers
+│   ├── api/investigations/
+│   └── security/
+├── components/             small accessible components
+├── lib/
+│   ├── pipeline/           extract, retrieve, compare, report
+│   ├── providers/          llm and search adapters (fetch only)
+│   ├── security/           ssrf, upload, sanitize, ratelimit
+│   └── store.ts
+├── design/                 tokens.css, kit.css, README.md
+├── docs/                   decisions.md, threat-model.md
+├── AGENTS.md
+├── design.md
 ├── .env.example
-├── .gitignore
 └── README.md
 ```
 
-This is a proposed structure. It can be adjusted as implementation
-develops.
+This is the planned layout and may shift as the build progresses.
 
 ------------------------------------------------------------------------
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+Requirements: a current Node.js LTS release and Git.
 
-Install the following before starting development:
-
--   Node.js (LTS version).
--   Python 3.11 or later.
--   Git.
--   Access to a PostgreSQL database with the pgvector extension.
--   A Redis instance.
--   Supabase project for authentication and file storage.
--   API credentials for the selected LLM and search providers.
-
-### 1. Clone the repository
-
-``` bash
+```bash
 git clone https://github.com/YOUR_USERNAME/fakt.git
 cd fakt
-```
-
-### 2. Set up the backend
-
-``` bash
-cd backend
-
-python -m venv venv
-```
-
-Activate the environment:
-
-**Linux / macOS**
-
-``` bash
-source venv/bin/activate
-```
-
-**Windows**
-
-``` bash
-venv\Scripts\activate
-```
-
-Install dependencies:
-
-``` bash
-pip install -r requirements.txt
-```
-
-Start the FastAPI development server:
-
-``` bash
-uvicorn app.main:app --reload
-```
-
-The API will be available at:
-
-``` text
-http://localhost:8000
-```
-
-FastAPI interactive documentation:
-
-``` text
-http://localhost:8000/docs
-```
-
-### 3. Set up the frontend
-
-Open another terminal:
-
-``` bash
-cd frontend
-npm install
+npm ci --ignore-scripts
+cp .env.example .env     # then fill in your keys
 npm run dev
 ```
 
-The frontend will be available at:
+The app runs at `http://localhost:3000`.
 
-``` text
-http://localhost:3000
-```
+For demos and tests without spending tokens or needing a network, set `PROVIDER_MODE=fake` to use built-in fixtures and a fake provider.
 
-### 4. Configure background processing
-
-Start Redis and run the Celery worker using the worker application
-configured by the project:
-
-``` bash
-celery -A app.workers.celery_app worker --loglevel=info
-```
-
-The exact Celery import path should match the implementation.
+> These commands describe the intended setup. They will work once the app is scaffolded.
 
 ------------------------------------------------------------------------
 
-## Environment Variables
+## Configuration
 
-Create a `.env` file in the appropriate application directory. Never
-commit real credentials.
+Create a `.env` file. Never commit real credentials.
 
-Example backend configuration:
-
-``` env
+```env
 APP_ENV=development
-APP_SECRET_KEY=replace_with_a_secure_random_value
-
-DATABASE_URL=postgresql://user:password@localhost:5432/fakt
-REDIS_URL=redis://localhost:6379/0
-
-SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
-SUPABASE_STORAGE_BUCKET=
+PROVIDER_MODE=live            # live | fake
 
 LLM_PROVIDER=
 LLM_API_KEY=
-LLM_MODEL=
-
-EMBEDDING_PROVIDER=
-EMBEDDING_MODEL=
+LLM_MODEL_EXTRACT=            # small, cheap model
+LLM_MODEL_COMPARE=
 
 SEARCH_PROVIDER=
 SEARCH_API_KEY=
 
-MAX_UPLOAD_SIZE_MB=25
+MAX_CLAIMS=3
+MAX_SOURCES_PER_CLAIM=4
+MAX_INPUT_CHARS=4000
+DAILY_SPEND_CAP=
+MAX_UPLOAD_MB=25
+REPORT_RETENTION_DAYS=7
 ```
 
-Example frontend configuration:
-
-``` env
-NEXT_PUBLIC_API_URL=http://localhost:8000
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-```
-
-Use server-side environment variables for privileged credentials. Never
-expose a Supabase service-role key, LLM API key, search API key, or
-application secret through a `NEXT_PUBLIC_` variable.
+Keys are read on the server only. Never place a secret in a `NEXT_PUBLIC_` variable.
 
 ------------------------------------------------------------------------
 
-## API Overview
+## API
 
-The following endpoints describe the intended API design. They are not a
-claim that every endpoint has already been implemented.
+Planned endpoints. Not all are implemented yet.
 
-  --------------------------------------------------------------------------------------
-  Method                  Endpoint                               Purpose
-  ----------------------- -------------------------------------- -----------------------
-  `POST`                  `/api/v1/investigations`               Submit content for
-                                                                 investigation
+  Method     Endpoint                      Purpose
+  ---------- ----------------------------- ------------------------------------
+  `POST`     `/api/investigations`         Submit text, a URL or a file
+  `GET`      `/api/investigations/{id}`    Status and report
+  `DELETE`   `/api/investigations/{id}`    Delete a report and its data
+  `GET`      `/api/health`                 Health check
 
-  `GET`                   `/api/v1/investigations/{id}`          Retrieve investigation
-                                                                 status and details
-
-  `GET`                   `/api/v1/investigations/{id}/report`   Retrieve the generated
-                                                                 report
-
-  `GET`                   `/api/v1/investigations`               List the authenticated
-                                                                 user's investigations
-
-  `POST`                  `/api/v1/investigations/{id}/review`   Submit an authorised
-                                                                 human review
-
-  `GET`                   `/api/v1/analytics/overview`           Retrieve dashboard
-                                                                 statistics
-
-  `GET`                   `/api/v1/health`                       Check API health
-  --------------------------------------------------------------------------------------
-
-Long-running investigations should return a task or investigation ID
-immediately. The frontend can then poll for status or use server-sent
-events when that functionality is implemented.
+Investigations return an ID immediately, and the page shows plain progress steps ("Reading your text", "Finding sources", "Comparing") while the work completes.
 
 ------------------------------------------------------------------------
 
-## Responsible AI, Safety, and Privacy
+## Responsible AI and privacy
 
-Electoral information is sensitive. FAKT is designed around the
-following principles.
-
-### Evidence before conclusions
-
-Every assessment should be grounded in identifiable evidence. The system
-should provide source links and relevant excerpts rather than relying on
-unsupported model-generated statements.
-
-### Uncertainty is acceptable
-
-FAKT must be able to return an inconclusive result. It should never
-invent evidence or force a verdict when reliable information is
-unavailable.
-
-### Nonpartisan operation
-
-FAKT is intended to assess factual claims consistently, regardless of
-the political party, candidate, or institution involved. It must not be
-used for political persuasion, voter manipulation, or partisan
-targeting.
-
-### Human oversight
-
-High-impact or uncertain investigations should be available for human
-review. Automated findings must be clearly labelled as automated.
-
-### Privacy and data protection
-
--   Collect only the information needed to perform an investigation.
--   Restrict access to private submissions and reports.
--   Avoid exposing personal information in public reports.
--   Apply file-type and file-size validation.
--   Scan and safely process uploaded files.
--   Define retention and deletion policies.
--   Protect API credentials and user sessions.
-
-### Safe source retrieval
-
-Public URLs and uploaded files are untrusted input. Retrieval and
-processing services should defend against server-side request forgery
-(SSRF), malicious files, unsafe redirects, oversized downloads, and
-other common security risks. Only permitted public sources should be
-accessed.
-
-### No unsupported deepfake claims
-
-Image and video forensic tools provide indicators, not certainty. FAKT
-should not label media as AI-generated or manipulated based on a single
-detector score.
+-   **Evidence before conclusions.** Every assessment links to identifiable evidence.
+-   **Uncertainty is acceptable.** FAKT never invents evidence or forces a verdict.
+-   **Nonpartisan.** The same standard applies to every party, candidate and institution. FAKT must not be used for persuasion or targeting.
+-   **Automated means labelled.** Reports say they are automated and state what was and was not checked.
+-   **No unsupported deepfake claims.** Media checks give indicators, not certainty. One detector score never labels something fake.
+-   **Minimal data.** No account is needed for the core path, retention is short and stated, and no real voter data is used in testing.
 
 ------------------------------------------------------------------------
 
-## Development Roadmap
+## Roadmap
 
-The development plan prioritises a working end-to-end product before
-adding more advanced capabilities.
+**Core (build first)**
 
-### Phase 1 --- Core MVP
+-   [ ] Scaffold app, tokens and kit
+-   [ ] Security headers and request validation
+-   [ ] Text and URL submission with SSRF guard
+-   [ ] Claim extraction
+-   [ ] Source retrieval and ranking
+-   [ ] Evidence comparison and citation verification
+-   [ ] Report page
+-   [ ] Fake-provider mode and three demo claims
 
--   [ ] Project setup and application configuration.
--   [ ] User interface and authentication.
--   [ ] Text and URL submission.
--   [ ] Claim extraction.
--   [ ] Search and source retrieval.
--   [ ] Evidence comparison.
--   [ ] Evidence-linked investigation reports.
--   [ ] Investigation history.
--   [ ] Basic automated tests.
+**Demoable extras**
 
-### Phase 2 --- Multimodal Investigation
+-   [ ] Recording and image intake with integrity hash
+-   [ ] `/security` page
+-   [ ] Report sharing
+-   [ ] History
 
--   [ ] Image upload and processing.
--   [ ] OCR and image metadata inspection.
--   [ ] Image similarity search.
--   [ ] Video upload and frame extraction.
--   [ ] Audio transcription.
--   [ ] Media investigation reports.
+**Later**
 
-### Phase 3 --- Intelligence and Review
-
--   [ ] Source authority registry.
--   [ ] Improved evidence ranking.
--   [ ] Human review workflow.
--   [ ] Investigation analytics.
--   [ ] Public, privacy-safe intelligence explorer.
--   [ ] Performance, security, and reliability improvements.
-
-### Phase 4 --- Deployment and Evaluation
-
--   [ ] Production deployment.
--   [ ] End-to-end testing.
--   [ ] Evaluation using labelled test cases.
--   [ ] False-positive and false-negative analysis.
--   [ ] Documentation and demonstration scenarios.
+-   [ ] Video frame and audio analysis
+-   [ ] Human review workflow
+-   [ ] Analytics
+-   [ ] Source authority registry
 
 ------------------------------------------------------------------------
 
 ## Contributing
 
-Contributions, suggestions, bug reports, and feedback are welcome.
+1.  Read [`AGENTS.md`](AGENTS.md) and [`design.md`](design.md).
+2.  Fork, then create a feature branch.
+3.  Keep changes small, and add tests for security helpers and the pipeline.
+4.  Do not add a dependency without a reason in `docs/decisions.md`.
+5.  Open a pull request that explains the change.
 
-If you would like to contribute:
-
-1.  Fork the repository.
-2.  Create a feature branch.
-3.  Make your changes.
-4.  Add or update tests where appropriate.
-5.  Submit a pull request with a clear explanation of the changes.
-
-Please do not submit private information, real voters' personal data, or
-unverified allegations about identifiable people as test data. Use
-synthetic or appropriately authorised datasets.
+Do not submit private information, real voters' personal data, or unverified allegations about identifiable people. Use synthetic or public test data.
 
 ------------------------------------------------------------------------
 
 ## Disclaimer
 
-FAKT is an independent technology project developed for electoral
-information investigation and civic integrity. It is not an official
-product of INEC or any government institution.
+FAKT is an independent technology project for electoral information investigation and civic integrity. It is not an official product of INEC or any government institution.
 
-FAKT does not determine election outcomes, certify election results, or
-replace professional journalism, official announcements, or independent
-human verification. Its reports are investigative aids based on the
-sources and evidence available at the time of analysis.
+FAKT does not determine election outcomes, certify results, or replace professional journalism, official announcements or independent human verification. Its reports are investigative aids based on the sources available at the time of analysis.
 
-**FAKT --- Investigate. Verify. Know the Facts.**
+**FAKT. Investigate. Verify. Know the Facts.**
