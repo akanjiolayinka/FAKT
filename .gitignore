@@ -1,10 +1,45 @@
+# dependencies
 node_modules/
+.pnp.*
+
+# build output
 .next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# runtime data (reports, uploads) must never be committed
 .data/
+uploads/
+tmp/
+
+# secrets
 .env
 .env.*
 !.env.example
-*.tsbuildinfo
-next-env.d.ts
-.DS_Store
+*.pem
+*.key
+*.p12
+secrets/
+
+# logs and reports
+*.log
+npm-debug.log*
+bun-debug.log*
+coverage/
+.nyc_output/
+
+# local tooling and screenshots
 .shots/
+.vercel/
+.turbo/
+.kiro/settings/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
