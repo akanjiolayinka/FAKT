@@ -42,10 +42,10 @@ export default function Home() {
         </section>
 
         <section id="how" className="page section" aria-labelledby="how-title">
-          <h2 id="how-title" className="t-title">How it works</h2>
+          <div className="section-head"><h2 id="how-title" className="t-title">How it works</h2></div>
           <ol className="steps">
             {STEPS.map((s) => (
-              <li key={s.title} className="stack">
+              <li key={s.title} className="item">
                 <h3 className="t-heading">{s.title}</h3>
                 <p className="t-secondary">{s.body}</p>
               </li>
@@ -55,10 +55,10 @@ export default function Home() {
 
         <section className="page section" aria-labelledby="safe-title">
           <div className="stack-lg">
-            <h2 id="safe-title" className="t-title">Built to be safe to use</h2>
+            <div className="section-head"><h2 id="safe-title" className="t-title">Built to be safe to use</h2></div>
             <ul className="steps">
               {SAFE.map((s) => (
-                <li key={s.title} className="stack">
+                <li key={s.title} className="item">
                   <h3 className="t-heading">{s.title}</h3>
                   <p className="t-secondary">{s.body}</p>
                 </li>

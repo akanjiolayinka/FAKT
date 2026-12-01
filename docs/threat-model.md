@@ -1,0 +1,41 @@
+# Threat model
+
+One page. Keep it current when something changes.
+
+## What we protect
+- **Submissions** (messages, links, screenshot fingerprints): may be sensitive or political.
+- **Report integrity**: a report must show only sources we retrieved.
+- **Provider keys and spend**: LLM and search keys, and the token budget.
+- **The server** and the networks it can reach.
+
+## Who we worry about
+- A visitor who submits a hostile URL to reach internal services (SSRF).
+- A publisher of a web page or message that tries to steer the AI (prompt injection).
+- A visitor who tries to burn our token budget or knock the demo over.
+- A third-party script or dependency that tries to run code in our pages (supply chain, XSS).
+- A person who guesses report links, or reads someone else's report.
+- A person who uploads a malicious or location-bearing file.
+
+## Risks and mitigations
+
+| Risk | Mitigation | Where | Test |
+|---|---|---|---|
+| SSRF through submitted URLs | Public http(s) only, DNS resolved and checked, connection pinned to the checked IP, redirects re-checked, size and time caps, no credentials in URLs | `lib/security/ssrf.ts` | `tests/ssrf.test.ts` |
+| Prompt injection from pages or messages | Content is wrapped in `<data>` and declared untrusted, closing tags stripped, structured JSON output only, the model cannot call tools | `lib/pipeline/prompts.ts` | `tests/pipeline.test.ts` |
+| Invented citations | Evidence rows are rebuilt from retrieved items; unknown references are dropped; labels need matching evidence | `lib/pipeline/verify.ts` | `tests/pipeline.test.ts` |
+| XSS | All text rendered as text, no raw HTML, CSP with nonce and no inline script or style in production | `proxy.ts`, `lib/security/headers.ts` | `tests/headers.test.ts` |
+| Third-party code | No outside origins, self-hosted fonts, three runtime dependencies, exact versions, install scripts off | `bunfig.toml`, `package.json` | CSP test |
+| Token or cost abuse | Rate limit per visitor, daily token cap, input and output caps, cache | `lib/security/ratelimit.ts` | `tests/core.test.ts` |
+| Report enumeration | 128-bit random ids, id format check before any file access, no listing endpoint | `lib/store.ts` | `tests/core.test.ts` |
+| Malicious or revealing uploads | Type by content, size cap, metadata removed, file never stored | `lib/security/upload.ts` | `tests/upload.test.ts` |
+| CSRF on state changes | Origin must match host on POST and DELETE; no cookies are used | `lib/security/origin.ts` | manual |
+| Secret leakage | Keys read on the server only, never in client code, logs, or errors | `lib/config.ts` | review |
+| Data kept too long | Automatic deletion after `REPORT_RETENTION_DAYS`, user delete action | `lib/store.ts` | manual |
+
+## Known gaps (hackathon)
+- The rate limiter and spend cap live in memory, so they reset on restart and do not work across several servers.
+- `x-forwarded-for` is trusted for the visitor key. Run behind a proxy that sets it correctly.
+- Investigations run in the web process. Use a long-lived Node host, not a serverless platform.
+- Page text is fetched with a size cap but not scanned for malware; it is only ever parsed as text.
+- Snippets from the search provider are used, not full pages, so evidence can be shallow.
+- No authentication, so history is per browser and anyone with a report link can read it.

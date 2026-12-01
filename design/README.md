@@ -19,3 +19,8 @@ The kit is three files: `tokens.css` (every raw value), `kit.css` (primitives bu
 ## Departures from the method
 
 None recorded yet.
+
+## Hierarchy
+
+- Section titles use the title size (34 px on a phone, 52 px on a desktop) with a clear gap below. Items under a section use the heading size with a hairline above, so the title and its items never read as one level (2026-11-30, owner feedback on the landing page).
+- The hero photograph is optional until a licensed real photo is added at `public/images/hero.jpg` with its credit in `public/images/CREDIT.txt`.

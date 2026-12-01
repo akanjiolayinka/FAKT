@@ -38,7 +38,7 @@ Fonts are self-hosted WOFF2 (variable, Latin subset, OFL licence). No font CDN.
 | Token | Use | Size mobile | Size desktop | Line height | Letter spacing | Weight | Family |
 |---|---|---|---|---|---|---|---|
 | `--text-hero` | Landing headline | 40 px | 64 px | 1.02 | -0.035em | 500 | Titles |
-| `--text-title` | Page and section titles | 28 px | 40 px | 1.1 | -0.025em | 500 | Titles |
+| `--text-title` | Page and section titles | 34 px | 52 px | 1.05 | -0.03em | 500 | Titles |
 | `--text-heading` | Subsection titles | 20 px | 24 px | 1.2 | -0.015em | 500 | Titles |
 | `--text-card-title` | Card titles | 17 px | 18 px | 1.25 | -0.01em | 500 | Titles |
 | `--text-body` | Body, forms | 16 px | 17 px | 1.5 | 0 | 400 | Body |

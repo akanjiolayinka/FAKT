@@ -304,21 +304,21 @@ Investigations return an ID immediately, and the page shows plain progress steps
 
 **Core (build first)**
 
--   [ ] Scaffold app, tokens and kit
--   [ ] Security headers and request validation
--   [ ] Text and URL submission with SSRF guard
--   [ ] Claim extraction
--   [ ] Source retrieval and ranking
--   [ ] Evidence comparison and citation verification
--   [ ] Report page
--   [ ] Fake-provider mode and three demo claims
+-   [x] Scaffold app, tokens and kit
+-   [x] Security headers and request validation
+-   [x] Text and URL submission with SSRF guard
+-   [x] Claim extraction
+-   [x] Source retrieval and ranking
+-   [x] Evidence comparison and citation verification
+-   [x] Report page
+-   [x] Fake-provider mode and three demo claims
 
 **Demoable extras**
 
--   [ ] Recording and image intake with integrity hash
--   [ ] `/security` page
--   [ ] Report sharing
--   [ ] History
+-   [x] Screenshot intake with integrity hash (recordings next)
+-   [x] `/security` page
+-   [x] Report sharing
+-   [x] History
 
 **Later**
 
