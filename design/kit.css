@@ -544,3 +544,64 @@ body {
     outline: var(--focus-width) solid CanvasText;
   }
 }
+
+/* Example prompt: a wrapping, full-text button for the Check screen */
+.example {
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: var(--surface);
+  color: var(--text-2);
+  border: 0;
+  border-radius: var(--radius-input);
+  font-size: var(--text-card);
+  line-height: var(--lh-card);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.example:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+
+/* Destructive: the secondary's twin in the danger colour. Never the primary. */
+.btn-danger {
+  background: transparent;
+  color: var(--bad);
+  border-color: var(--bad);
+}
+.btn-danger:hover {
+  background: var(--surface-raised);
+}
+
+/* Sheet: native dialog, bottom sheet on a phone, centred on a desktop */
+.sheet {
+  width: 100%;
+  max-width: var(--reading-max);
+  margin: auto auto 0;
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sheet);
+  text-align: left;
+  white-space: normal;
+  font-size: var(--text-card);
+  line-height: var(--lh-card);
+  display: none;
+  gap: var(--space-4);
+}
+.sheet[open] {
+  display: grid;
+}
+.sheet::backdrop {
+  background: var(--scrim);
+}
+@media (min-width: 48rem) {
+  .sheet {
+    margin: auto;
+    border-radius: var(--radius-sheet);
+  }
+}

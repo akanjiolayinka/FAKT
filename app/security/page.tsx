@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { Footer, Header } from "../../components/Chrome.tsx";
+import { getConfig } from "../../lib/config.ts";
+import { buildSecurityHeaders } from "../../lib/security/headers.ts";
+
+export const metadata: Metadata = { title: "Security" };
+
+const PRACTICES = [
+  { title: "Nothing loads from other sites", body: "No trackers, ads, analytics or outside fonts. Our content security policy blocks every outside origin, so a compromised third party cannot run code here." },
+  { title: "Links are checked before we open them", body: "We only open public web pages. Private, internal and cloud-metadata addresses are blocked, redirects are re-checked, and downloads are limited in size and time." },
+  { title: "Files are cleaned and fingerprinted", body: "Uploads are identified by their content, not their name. Hidden data such as GPS location is removed. Every submission gets a SHA-256 fingerprint so a report can be matched to the exact file later." },
+  { title: "Every source is real", body: "A source only appears in a report if we actually retrieved it. If the AI cites something we did not find, it is dropped. Pages we read are treated as data, never as instructions." },
+  { title: "Reports are private by default", body: "Report links are long and random. You can delete a report at any time and it is removed from our server." },
+  { title: "We keep very little", body: "No account is needed. Logs hold timings and error codes, never what you submitted." },
+];
+
+export default async function SecurityPage() {
+  const h = await headers();
+  const live = h.get("content-security-policy") ?? "";
+  const shown = buildSecurityHeaders({ nonce: "NONCE", dev: false });
+  const csp = (live || shown["Content-Security-Policy"]).replace(/'nonce-[^']+'/g, "'nonce-\u2026'");
+  const rest = Object.entries(shown).filter(([k]) => k !== "Content-Security-Policy");
+  const days = getConfig().retentionDays;
+
+  return (
+    <>
+      <Header />
+      <main id="main" className="page section">
+        <div className="stack-lg reading">
+          <div className="stack">
+            <h1 className="t-title">How FAKT keeps you safe</h1>
+            <p className="t-secondary">
+              A tool for checking sensitive election claims should be safe to use. This is what we do, and you can verify
+              the headers below in your browser tools.
+            </p>
+          </div>
+
+          <ul className="stack-lg">
+            {PRACTICES.map((p) => (
+              <li key={p.title} className="stack">
+                <h2 className="t-heading">{p.title}</h2>
+                <p className="t-secondary">{p.body}</p>
+              </li>
+            ))}
+          </ul>
+
+          <section className="stack" aria-labelledby="retention">
+            <h2 id="retention" className="t-heading">How long we keep things</h2>
+            <p className="t-secondary">
+              Reports and what you submitted are deleted automatically after {days} days, or sooner if you delete them. Your
+              history list is stored only in this browser.
+            </p>
+          </section>
+
+          <section className="stack" aria-labelledby="headers">
+            <h2 id="headers" className="t-heading">What your browser received</h2>
+            <p className="t-small">Content security policy for this page</p>
+            <p className="t-mono">{csp}</p>
+            <dl className="stack">
+              {rest.map(([k, v]) => (
+                <div key={k} className="stack">
+                  <dt className="t-small">{k}</dt>
+                  <dd className="t-mono">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

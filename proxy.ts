@@ -3,7 +3,7 @@ import { buildSecurityHeaders, makeNonce } from "./lib/security/headers.ts";
 
 export function proxy(request: NextRequest) {
   const nonce = makeNonce();
-  const headers = buildSecurityHeaders({ nonce, dev: process.env.NODE_ENV !== "production" });
+  const headers = buildSecurityHeaders({ nonce, dev: process.env.FAKT_DEV === "1" });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
@@ -17,3 +17,4 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [{ source: "/((?!_next/static|_next/image|fonts/|favicon.ico).*)" }],
 };
+
