@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LABELS, type Claim, type Report, type Status, type Step } from "../lib/types.ts";
+import { LABELS, type Claim, type Media, type Report, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
 import { removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
 
@@ -13,7 +13,7 @@ type View = {
   status: Status;
   step: Step;
   error?: string;
-  input: { kind: "text" | "url"; text?: string; url?: string; truncated: boolean };
+  input: { kind: "text" | "url"; text?: string; url?: string; truncated: boolean; media?: Media };
   sha256: string;
   claims: Claim[];
   report?: Report;
@@ -233,6 +233,18 @@ export function ReportView({ id }: { id: string }) {
           <p className="t-mono">{view.sha256}</p>
           <div><button type="button" className="btn btn-secondary" onClick={copyHash}>Copy fingerprint</button></div>
         </div>
+        {view.input.media ? (
+          <div className="stack">
+            <p className="t-small">Attached image (SHA-256, as received)</p>
+            <p className="t-mono">{view.input.media.sha256}</p>
+            <p className="t-secondary">
+              {view.input.media.removed.length
+                ? `Hidden data removed: ${view.input.media.removed.join(", ").toLowerCase()}.`
+                : "No hidden data was found."}{" "}
+              The image was not stored. FAKT checked the words you pasted, not the picture, and makes no claim about whether the image is genuine.
+            </p>
+          </div>
+        ) : null}
       </section>
 
       <div className="row" role="group" aria-label="Report actions">

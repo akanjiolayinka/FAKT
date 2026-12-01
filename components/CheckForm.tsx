@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconAlert } from "./Icons.tsx";
+import { IconAlert, IconCheck } from "./Icons.tsx";
 import { saveHistory } from "../lib/client/history.ts";
+import type { Media } from "../lib/types.ts";
 
 const EXAMPLES = [
   "Voter registration closes on 30 June at 5pm. Share with everyone!",
@@ -18,6 +19,30 @@ export function CheckForm() {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [media, setMedia] = useState<Media | null>(null);
+  const [mediaName, setMediaName] = useState("");
+  const [mediaError, setMediaError] = useState("");
+  const [mediaBusy, setMediaBusy] = useState(false);
+
+  async function attach(file: File | undefined) {
+    setMediaError("");
+    if (!file) return;
+    setMediaBusy(true);
+    try {
+      const res = await fetch("/api/media", { method: "POST", body: file });
+      const data = (await res.json().catch(() => ({}))) as Partial<Media> & { error?: string };
+      if (!res.ok || !data.sha256) {
+        setMedia(null);
+        setMediaError(data.error ?? "We could not read that image.");
+      } else {
+        setMedia({ type: data.type!, sha256: data.sha256, cleanedSha256: data.cleanedSha256!, removed: data.removed ?? [] });
+        setMediaName(file.name.slice(0, 80));
+      }
+    } catch {
+      setMediaError("We could not reach FAKT. Check your connection and try again.");
+    }
+    setMediaBusy(false);
+  }
   const fieldRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
 
   async function submit(e: React.FormEvent) {
@@ -35,7 +60,7 @@ export function CheckForm() {
       const res = await fetch("/api/investigations", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(mode === "text" ? { kind: "text", text: value } : { kind: "url", url: value }),
+        body: JSON.stringify(mode === "text" ? { kind: "text", text: value, ...(media ? { media } : {}) } : { kind: "url", url: value }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !data.id) {
@@ -102,6 +127,38 @@ export function CheckForm() {
           ) : null}
         </div>
       </div>
+
+      {mode === "text" ? (
+        <div className="field">
+          <label className="label" htmlFor="shot">Add a screenshot (optional)</label>
+          <input
+            id="shot"
+            className="input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby="shot-help shot-status"
+            onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }}
+          />
+          <p id="shot-help" className="help">
+            We remove hidden data such as location, then record a fingerprint. We do not keep the image. FAKT checks words,
+            so paste the text from the image above.
+          </p>
+          <div id="shot-status" role="status" aria-live="polite" className="stack">
+            {mediaBusy ? <p className="t-secondary">Checking the image&hellip;</p> : null}
+            {mediaError ? <p className="error-text"><IconAlert size={18} /> <span>{mediaError}</span></p> : null}
+            {media ? (
+              <div className="callout">
+                <IconCheck size={20} />
+                <div className="stack">
+                  <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
+                  <p className="t-mono">{media.sha256}</p>
+                  <div><button type="button" className="btn btn-secondary" onClick={() => setMedia(null)}>Remove image</button></div>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {mode === "text" ? (
         <div className="stack">

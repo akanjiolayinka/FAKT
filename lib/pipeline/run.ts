@@ -24,7 +24,8 @@ export type Deps = {
 };
 
 export function fingerprint(input: Input): string {
-  const basis = input.kind === "url" ? `url:${input.url}` : `text:${(input.text ?? "").toLowerCase()}`;
+  const basis =
+    input.kind === "url" ? `url:${input.url}` : `text:${(input.text ?? "").toLowerCase()}|media:${input.media?.sha256 ?? ""}`;
   return createHash("sha256").update(basis).digest("hex");
 }
 
@@ -34,7 +35,7 @@ export async function createInvestigation(input: Input, deps: Deps): Promise<{ i
   const hit = await deps.store.findByHash(sha256);
   const id = newId();
   if (hit) {
-    await deps.store.put({ ...structuredClone(hit), id, createdAt: new Date().toISOString(), tokens: 0 });
+    await deps.store.put({ ...structuredClone(hit), id, input, createdAt: new Date().toISOString(), tokens: 0 });
     return { id, cached: true };
   }
   await deps.store.put({

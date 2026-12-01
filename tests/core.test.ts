@@ -64,3 +64,14 @@ test("memory store finds finished reports by hash", async () => {
   expect(await s.get(inv.id)).toBeUndefined();
 });
 
+
+test("media details are validated strictly", () => {
+  const h = "a".repeat(64);
+  const ok = parseCreateRequest({ kind: "text", text: "Polling day moved to Friday", media: { type: "png", sha256: h, cleanedSha256: h, removed: [] } }, 4000);
+  expect(ok.media?.sha256).toBe(h);
+  const bad = (m: unknown) => () => parseCreateRequest({ kind: "text", text: "Polling day moved to Friday", media: m }, 4000);
+  expect(bad({ type: "exe", sha256: h, cleanedSha256: h, removed: [] })).toThrow(ValidationError);
+  expect(bad({ type: "png", sha256: "zz", cleanedSha256: h, removed: [] })).toThrow(ValidationError);
+  expect(bad({ type: "png", sha256: h, cleanedSha256: h, removed: [], extra: 1 })).toThrow(ValidationError);
+  expect(() => parseCreateRequest({ kind: "url", url: "https://example.com", media: { type: "png", sha256: h, cleanedSha256: h, removed: [] } }, 4000)).toThrow(ValidationError);
+});

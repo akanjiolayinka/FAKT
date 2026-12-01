@@ -34,7 +34,8 @@ export type Report = {
   demo?: boolean;
 };
 
-export type Input = { kind: "text" | "url"; text?: string; url?: string; truncated?: boolean };
+export type Media = { type: "jpeg" | "png" | "webp"; sha256: string; cleanedSha256: string; removed: string[] };
+export type Input = { kind: "text" | "url"; text?: string; url?: string; truncated?: boolean; media?: Media };
 
 export type Investigation = {
   id: string;

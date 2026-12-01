@@ -8,7 +8,7 @@ export function toPublic(inv: Investigation) {
     status: inv.status,
     step: inv.step,
     error: inv.error,
-    input: { kind: inv.input.kind, text: inv.input.text, url: inv.input.url, truncated: inv.input.truncated ?? false },
+    input: { kind: inv.input.kind, text: inv.input.text, url: inv.input.url, truncated: inv.input.truncated ?? false, media: inv.input.media },
     sha256: inv.sha256,
     claims: inv.claims,
     report: inv.report,
