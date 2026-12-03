@@ -120,7 +120,9 @@ export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
             />
             <div className="row-between">
               <p id="claim-help" className="help">We read the text, find checkable claims and look for public sources. Nothing is posted anywhere.</p>
-              <p className="counter" aria-hidden="true" data-near-limit={text.length > maxChars * 0.9}>{text.length}/{maxChars}</p>
+              {text.length > maxChars * 0.9 ? (
+                <p className="counter" data-near-limit={text.length >= maxChars}>{text.length}/{maxChars}</p>
+              ) : null}
             </div>
           </>
         ) : (

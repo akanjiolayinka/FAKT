@@ -345,6 +345,9 @@ time {
   background: var(--surface-raised);
 }
 .counter {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-small);
   color: var(--text-3);
   text-align: right;
@@ -603,21 +606,6 @@ time {
   color: var(--text-2);
 }
 
-/* Forced colours: keep selected and focused states visible, and keep surfaces
-   that rely only on a background colour (removed under forced-colors) from
-   becoming invisible blocks with no edge. */
-@media (forced-colors: active) {
-  .tab[aria-pressed="true"] {
-    outline: var(--focus-width) solid CanvasText;
-  }
-  .card,
-  .callout,
-  .example,
-  .sheet {
-    border: var(--border-width) solid CanvasText;
-  }
-}
-
 /* Example prompt: a wrapping, full-text button for the Check screen */
 .example {
   width: 100%;
@@ -696,4 +684,21 @@ time {
 }
 .stack-lg > .section-head + .steps {
   margin-top: 0;
+}
+
+/* Forced colours: keep selected and focused states visible, and keep surfaces
+   that rely only on a background colour (removed under forced-colors) from
+   becoming invisible blocks with no edge. Kept last in the file so these rules
+   win the cascade over the plain `border: 0` declarations above, which share
+   the same specificity and would otherwise override it back to invisible. */
+@media (forced-colors: active) {
+  .tab[aria-pressed="true"] {
+    outline: var(--focus-width) solid CanvasText;
+  }
+  .card,
+  .callout,
+  .example,
+  .sheet {
+    border: var(--border-width) solid CanvasText;
+  }
 }

@@ -32,7 +32,8 @@ export async function POST(request: Request) {
   try {
     raw = await readBodyWithLimit(request, MAX_BODY_BYTES);
   } catch (e) {
-    return fail(e instanceof BodyTooLargeError ? "That message is too long to check." : "We could not read that request.", 413);
+    if (e instanceof BodyTooLargeError) return fail("That message is too long to check.", 413);
+    return fail("We could not read that request.", 400);
   }
 
   let body: unknown;

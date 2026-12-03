@@ -17,15 +17,23 @@ export async function GET(req: Request, { params }: Ctx) {
     );
   }
   const { id } = await params;
-  const inv = ID_PATTERN.test(id) ? await getStore(getConfig().retentionDays).get(id) : undefined;
+  const cfg = getConfig();
+  const inv = ID_PATTERN.test(id) ? await getStore(cfg.retentionDays).get(id) : undefined;
   if (!inv) {
     return NextResponse.json({ error: "We could not find that report. It may have been deleted." }, { status: 404, headers: NO_STORE });
   }
-  return NextResponse.json(toPublic(inv), { headers: NO_STORE });
+  return NextResponse.json(toPublic(inv, cfg.dev), { headers: NO_STORE });
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
   if (!sameOrigin(req.headers)) return NextResponse.json({ error: "Not allowed." }, { status: 403, headers: NO_STORE });
+  const limit = getReadLimiter().take(clientKey(req.headers));
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Please wait a moment and try again." },
+      { status: 429, headers: { ...NO_STORE, "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const { id } = await params;
   if (!ID_PATTERN.test(id)) {
     return NextResponse.json({ error: "We could not find that report. It may have been deleted." }, { status: 404, headers: NO_STORE });

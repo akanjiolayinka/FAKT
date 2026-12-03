@@ -17,6 +17,7 @@ type View = {
   sha256: string;
   claims: Claim[];
   report?: Report;
+  tokens?: number; // only present when the server is running in dev mode
 };
 
 const STEPS: { key: Step; text: string }[] = [
@@ -303,6 +304,7 @@ export function ReportView({ id }: { id: string }) {
       <section className="stack" aria-labelledby="meta">
         <h2 id="meta" className="t-heading">About this result</h2>
         <p className="t-secondary">Automated result. Checked on <time dateTime={r.checkedAt}>{checkedOn}</time>. FAKT is an investigative aid, not an authority.</p>
+        {view.tokens !== undefined ? <p className="t-small">Dev mode: {view.tokens} tokens used for this check.</p> : null}
         <div className="stack">
           <p className="t-small">Fingerprint of what you sent (SHA-256)</p>
           <p className="t-mono">{view.sha256}</p>
@@ -333,7 +335,8 @@ export function ReportView({ id }: { id: string }) {
         ref={dialogRef}
         className="sheet"
         aria-labelledby="del-title"
-        onClick={(e) => { if (e.target === dialogRef.current) dialogRef.current?.close(); }}
+        onClick={(e) => { if (!deleting && e.target === dialogRef.current) dialogRef.current?.close(); }}
+        onCancel={(e) => { if (deleting) e.preventDefault(); }}
       >
         <div className="row-between">
           <h2 id="del-title" className="t-heading">Delete this report?</h2>

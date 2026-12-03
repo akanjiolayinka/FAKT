@@ -4,6 +4,13 @@ import path from "node:path";
 import { GET as health } from "../app/api/health/route.ts";
 import { POST as createInvestigationRoute } from "../app/api/investigations/route.ts";
 import { DELETE as deleteInvestigationRoute, GET as getInvestigationRoute } from "../app/api/investigations/[id]/route.ts";
+import { POST as uploadMediaRoute } from "../app/api/media/route.ts";
+
+// A minimal valid 1x1 PNG, used to get a real signed receipt from /api/media.
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 // These exercise the real exported route handlers with plain Web Request objects
 // (the handlers only use standard Request/Headers members), not a running server.
@@ -154,6 +161,31 @@ test("DELETE /api/investigations/[id] rejects a missing or wrong delete token, a
 
   const goneAfter = await getInvestigationRoute(new Request("https://fakt.example"), { params: Promise.resolve({ id: data.id }) });
   expect(goneAfter.status).toBe(404);
+});
+
+test("POST /api/media issues a receipt that POST /api/investigations then accepts", async () => {
+  const mediaRes = await uploadMediaRoute(
+    new Request("https://fakt.example/api/media", {
+      method: "POST",
+      headers: { "content-type": "image/png", "x-forwarded-for": `test-${Math.random()}`, ...ORIGIN },
+      body: TINY_PNG,
+    }),
+  );
+  expect(mediaRes.status).toBe(200);
+  const media = (await mediaRes.json()) as { type: string; sha256: string; cleanedSha256: string; removed: string[]; receipt: string };
+  expect(media.receipt.length).toBeGreaterThan(10);
+
+  const res = await createInvestigationRoute(
+    postJson({
+      kind: "text",
+      text: "This claim has a verified screenshot attached for testing purposes.",
+      media: { type: media.type, sha256: media.sha256, cleanedSha256: media.cleanedSha256, removed: media.removed },
+      mediaReceipt: media.receipt,
+    }),
+  );
+  expect(res.status).toBe(202);
+  const data = (await res.json()) as { id: string };
+  createdIds.push(data.id);
 });
 
 test("DELETE /api/investigations/[id] returns 404 for an unknown id even with same origin", async () => {

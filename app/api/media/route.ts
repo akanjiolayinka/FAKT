@@ -24,8 +24,10 @@ export async function POST(request: Request) {
   try {
     buf = await readBodyWithLimit(request, max);
   } catch (e) {
-    const limitMb = Math.floor(max / 1024 / 1024);
-    return fail(e instanceof BodyTooLargeError ? `That image is too large. The limit is ${limitMb} MB.` : "We could not read that image.", 413);
+    if (e instanceof BodyTooLargeError) {
+      return fail(`That image is too large. The limit is ${Math.floor(max / 1024 / 1024)} MB.`, 413);
+    }
+    return fail("We could not read that image.", 400);
   }
   try {
     const r = inspectImage(buf, max);
