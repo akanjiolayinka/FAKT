@@ -9,7 +9,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check": "bun run typecheck && bun test"
+    "check": "bun run typecheck && bun test",
+    "smoke:live": "bun scripts/smoke-live.ts"
   },
   "dependencies": {
     "next": "16.4.6",

@@ -106,8 +106,20 @@ export function ReportView({ id }: { id: string }) {
     }
   }
 
+  // One polite region that survives every state below, so a screen reader hears when the check ends.
+  const announcement = problem
+    ? ""
+    : view?.status === "running" || !view
+      ? ""
+      : view.report
+        ? `Report ready. ${LABELS[view.report.label]}.`
+        : "The check could not finish.";
+  const live = <p className="sr-only" role="status" aria-live="polite">{announcement}</p>;
+  // Same position in every state, so React keeps the one live node instead of remounting it.
+  const wrap = (node: React.ReactNode) => <>{node}{live}</>;
+
   if (problem) {
-    return (
+    return wrap(
       <div className="stack-lg reading">
         <h1 className="t-title">We could not show this report</h1>
         <div className="callout" role="alert"><IconAlert /> <p>{problem}</p></div>
@@ -117,7 +129,7 @@ export function ReportView({ id }: { id: string }) {
   }
 
   if (!view) {
-    return (
+    return wrap(
       <div className="stack-lg reading" aria-busy="true">
         <h1 className="t-title">Loading your report</h1>
       </div>
@@ -126,7 +138,7 @@ export function ReportView({ id }: { id: string }) {
 
   if (view.status === "running") {
     const activeIndex = STEPS.findIndex((s) => s.key === view.step);
-    return (
+    return wrap(
       <div className="stack-lg reading">
         <h1 className="t-title">Checking your message</h1>
         <p className="t-secondary">This usually takes less than a minute. You can leave this page open.</p>
@@ -146,7 +158,7 @@ export function ReportView({ id }: { id: string }) {
   }
 
   if (view.status === "error" || !view.report) {
-    return (
+    return wrap(
       <div className="stack-lg reading">
         <h1 className="t-title">We could not finish this check</h1>
         <div className="callout" role="alert"><IconAlert /> <p>{view.error ?? "Something went wrong. Please try again."}</p></div>
@@ -161,7 +173,7 @@ export function ReportView({ id }: { id: string }) {
   const claimText = new Map(view.claims.map((c) => [c.id, c.text]));
   const checkedOn = formatDate(r.checkedAt);
 
-  return (
+  return wrap(
     <article className="stack-lg reading">
       <header className="stack">
         <p className="verdict" data-label={r.label}>
@@ -187,9 +199,10 @@ export function ReportView({ id }: { id: string }) {
         <h2 id="evidence" className="t-heading">Evidence</h2>
         {r.perClaim.map((pc) => (
           <div className="card" key={pc.claimId}>
-            <p className="verdict" data-label={pc.label}>
-              <LabelGlyph label={pc.label} size={22} />
-              <span className="t-card-title">{claimText.get(pc.claimId) ?? "Claim"}</span>
+            <h3 className="t-card-title">{claimText.get(pc.claimId) ?? "Claim"}</h3>
+            <p className="verdict verdict-sm" data-label={pc.label}>
+              <LabelGlyph label={pc.label} size={20} />
+              <span>{LABELS[pc.label]}</span>
             </p>
             <p className="t-secondary">{pc.note}</p>
             {pc.evidence.length === 0 ? (
@@ -201,11 +214,11 @@ export function ReportView({ id }: { id: string }) {
                     <p className="evidence-head">
                       <span className="stance" data-stance={e.stance}><StanceGlyph stance={e.stance} /> {STANCE_WORD[e.stance]}</span>
                       <span>{e.source}</span>
-                      {e.date ? <span>{formatDate(e.date)}</span> : null}
+                      {e.date ? <time dateTime={e.date}>{formatDate(e.date)}</time> : null}
                     </p>
                     <blockquote className="excerpt">{e.excerpt}</blockquote>
-                    <a className="link" href={e.url} target="_blank" rel="noopener noreferrer">
-                      Open source <IconExternal /><span className="sr-only"> (opens in a new tab)</span>
+                    <a className="link link-action" href={e.url} target="_blank" rel="noopener noreferrer">
+                      Open source<span className="sr-only">: {e.source} (opens in a new tab)</span> <IconExternal />
                     </a>
                   </li>
                 ))}
@@ -227,7 +240,7 @@ export function ReportView({ id }: { id: string }) {
 
       <section className="stack" aria-labelledby="meta">
         <h2 id="meta" className="t-heading">About this result</h2>
-        <p className="t-secondary">Automated result. Checked on {checkedOn}. FAKT is an investigative aid, not an authority.</p>
+        <p className="t-secondary">Automated result. Checked on <time dateTime={r.checkedAt}>{checkedOn}</time>. FAKT is an investigative aid, not an authority.</p>
         <div className="stack">
           <p className="t-small">Fingerprint of what you sent (SHA-256)</p>
           <p className="t-mono">{view.sha256}</p>

@@ -44,6 +44,12 @@ export function CheckForm() {
     setMediaBusy(false);
   }
   const fieldRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function switchMode(next: "text" | "url") {
+    setMode(next);
+    setError("");
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -80,8 +86,8 @@ export function CheckForm() {
   return (
     <form onSubmit={submit} noValidate className="stack-lg">
       <div className="tabs" role="group" aria-label="What are you checking?">
-        <button type="button" className="tab" aria-pressed={mode === "text"} onClick={() => setMode("text")}>Message</button>
-        <button type="button" className="tab" aria-pressed={mode === "url"} onClick={() => setMode("url")}>Link</button>
+        <button type="button" className="tab" aria-pressed={mode === "text"} onClick={() => switchMode("text")}>Message</button>
+        <button type="button" className="tab" aria-pressed={mode === "url"} onClick={() => switchMode("url")}>Link</button>
       </div>
 
       <div className="field">
@@ -133,6 +139,7 @@ export function CheckForm() {
           <label className="label" htmlFor="shot">Add a screenshot (optional)</label>
           <input
             id="shot"
+            ref={fileRef}
             className="input"
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -152,7 +159,7 @@ export function CheckForm() {
                 <div className="stack">
                   <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
                   <p className="t-mono">{media.sha256}</p>
-                  <div><button type="button" className="btn btn-secondary" onClick={() => setMedia(null)}>Remove image</button></div>
+                  <div><button type="button" className="btn btn-secondary" onClick={() => { setMedia(null); fileRef.current?.focus(); }}>Remove image</button></div>
                 </div>
               </div>
             ) : null}
@@ -162,8 +169,8 @@ export function CheckForm() {
 
       {mode === "text" ? (
         <div className="stack">
-          <p className="t-small">Try an example</p>
-          <ul className="stack">
+          <p id="examples-title" className="t-small">Try an example</p>
+          <ul className="stack" aria-labelledby="examples-title">
             {EXAMPLES.map((ex) => (
               <li key={ex}>
                 <button type="button" className="example" onClick={() => { setText(ex); setError(""); }}>{ex}</button>

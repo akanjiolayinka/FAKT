@@ -46,6 +46,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
+  /* Keep a focused control clear of the sticky dock (WCAG 2.4.11) */
+  scroll-padding-bottom: calc(var(--control-height) + var(--space-7));
 }
 body {
   min-height: 100dvh;
@@ -122,6 +124,14 @@ body {
 .link {
   text-decoration: underline;
   text-underline-offset: var(--space-1);
+}
+/* A link that stands on its own line: a full 44 px target with its icon inline */
+.link-action {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-1);
+  min-height: var(--target-min);
 }
 
 /* Layout */
@@ -232,14 +242,15 @@ body {
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control-height);
-  padding-inline: var(--space-5);
+  padding: var(--space-2) var(--space-5);
   border: var(--border-width) solid transparent;
   border-radius: var(--radius-pill);
   font-size: var(--text-button);
-  font-weight: 500;
-  line-height: 1;
+  font-weight: var(--weight-strong);
+  /* Wraps instead of overflowing at 320 px or 200% zoom; one line looks unchanged */
+  line-height: var(--lh-heading);
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 .btn-primary {
@@ -273,7 +284,7 @@ body {
 }
 .btn:disabled,
 .btn[aria-disabled="true"] {
-  opacity: 0.45;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -283,7 +294,7 @@ body {
   gap: var(--space-2);
 }
 .label {
-  font-weight: 500;
+  font-weight: var(--weight-strong);
   font-size: var(--text-body);
 }
 .help {
@@ -304,7 +315,7 @@ body {
   line-height: var(--lh-body);
 }
 .textarea {
-  min-height: 11rem;
+  min-height: var(--textarea-min);
   resize: vertical;
 }
 .input::placeholder,
@@ -337,6 +348,7 @@ body {
 .tab[aria-pressed="true"] {
   background: var(--surface-raised);
   border-color: var(--text);
+  font-weight: var(--weight-strong);
 }
 
 /* Cards (card text is 1px under body) */
@@ -372,7 +384,7 @@ body {
 .hero-copy {
   display: grid;
   gap: var(--space-4);
-  max-width: 44rem;
+  max-width: var(--hero-copy-max);
 }
 .hero-actions {
   display: flex;
@@ -431,6 +443,12 @@ body {
 }
 .verdict svg {
   flex: none;
+}
+.verdict-sm {
+  gap: var(--space-2);
+  font-size: var(--text-card);
+  line-height: var(--lh-card);
+  letter-spacing: var(--ls-body);
 }
 .verdict[data-label="supported"] svg {
   color: var(--ok);
@@ -516,10 +534,23 @@ body {
 
 /* Footer */
 .footer {
+  display: grid;
+  gap: var(--space-4);
   padding-block: var(--space-7);
   color: var(--text-3);
   font-size: var(--text-small);
   line-height: var(--lh-small);
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--text-2);
 }
 
 /* Callout: neutral, informs only */

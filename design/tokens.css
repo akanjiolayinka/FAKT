@@ -55,6 +55,7 @@
 
   --weight-body: 400;
   --weight-title: 500;
+  --weight-strong: 500;
 
   /* Space (4px base) */
   --space-1: 0.25rem;
@@ -72,6 +73,8 @@
   /* Layout */
   --page-max: 70rem;
   --reading-max: 40rem;
+  --hero-copy-max: 44rem;
+  --textarea-min: 11rem;
 
   /* Shape */
   --radius-card: 1.25rem;
@@ -85,6 +88,7 @@
   --border-width: 1px;
   --focus-width: 2px;
   --focus-offset: 2px;
+  --opacity-disabled: 0.45;
 
   /* Elevation and layers */
   --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
