@@ -1,58 +1,166 @@
 import { mkdir, readFile, writeFile, rm, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Investigation } from "./types.ts";
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+export const STALE_RUNNING_MS = 3 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 export function newId(): string {
   return randomBytes(16).toString("base64url");
 }
 
+export function hashDeleteToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** Timing-safe check that a caller holds the creator's delete token for this report. */
+export function verifyDeleteToken(inv: Investigation, token: string | null | undefined): boolean {
+  if (!inv.deleteTokenHash || !token || typeof token !== "string") return false;
+  const actual = Buffer.from(hashDeleteToken(token), "hex");
+  const expected = Buffer.from(inv.deleteTokenHash, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export type FindByHashOptions = { demo?: boolean };
+
 export interface Store {
   get(id: string): Promise<Investigation | undefined>;
   put(inv: Investigation): Promise<void>;
   delete(id: string): Promise<boolean>;
-  findByHash(sha256: string): Promise<Investigation | undefined>;
+  findByHash(sha256: string, opts?: FindByHashOptions): Promise<Investigation | undefined>;
+}
+
+function isExpired(inv: Investigation, retentionDays: number, now: number): boolean {
+  const created = new Date(inv.createdAt).getTime();
+  return Number.isFinite(created) && now - created > retentionDays * 86_400_000;
+}
+
+function isStaleRunning(inv: Investigation, now: number): boolean {
+  if (inv.status !== "running") return false;
+  const created = new Date(inv.createdAt).getTime();
+  return Number.isFinite(created) && now - created > STALE_RUNNING_MS;
+}
+
+function matchesDemo(inv: Investigation, demo: boolean | undefined): boolean {
+  if (demo === undefined) return true;
+  const invDemo = inv.report?.demo ?? inv.demo ?? false;
+  return invDemo === demo;
 }
 
 export class MemoryStore implements Store {
   protected items = new Map<string, Investigation>();
+  constructor(
+    protected retentionDays = 7,
+    protected now: () => number = Date.now,
+  ) {}
+
   async get(id: string) {
-    return this.items.get(id);
+    const inv = this.items.get(id);
+    if (!inv) return undefined;
+    const t = this.now();
+    if (isExpired(inv, this.retentionDays, t)) {
+      this.items.delete(id);
+      return undefined;
+    }
+    if (isStaleRunning(inv, t)) {
+      const failed: Investigation = {
+        ...structuredClone(inv),
+        status: "error",
+        error: "This check was interrupted before it finished. Please try again.",
+      };
+      this.items.set(id, failed);
+      return failed;
+    }
+    return inv;
   }
+
   async put(inv: Investigation) {
     this.items.set(inv.id, structuredClone(inv));
   }
+
   async delete(id: string) {
     return this.items.delete(id);
   }
-  async findByHash(sha256: string) {
-    for (const inv of this.items.values()) if (inv.sha256 === sha256 && inv.status === "done") return inv;
+
+  async findByHash(sha256: string, opts: FindByHashOptions = {}) {
+    const t = this.now();
+    for (const [id, inv] of this.items.entries()) {
+      if (isExpired(inv, this.retentionDays, t)) {
+        this.items.delete(id);
+        continue;
+      }
+      if (inv.sha256 === sha256 && inv.status === "done" && matchesDemo(inv, opts.demo)) return inv;
+    }
     return undefined;
   }
 }
 
-/** Writes each investigation to its own JSON file. Falls back to memory only if the disk is not writable. */
+/**
+ * Writes each investigation to its own JSON file. Maintains a restart-safe hash index
+ * and sweeps expired files periodically. Falls back to memory only if the disk is not writable.
+ */
 export class FileStore extends MemoryStore {
   private ready = false;
-  constructor(private dir: string, private retentionDays: number) {
-    super();
+  private lastSweep = 0;
+  private hashIndex = new Map<string, string>(); // `${demo?1:0}:${sha256}` -> id
+
+  constructor(private dir: string, retentionDays: number, now: () => number = Date.now) {
+    super(retentionDays, now);
   }
 
-  private async init() {
-    if (this.ready) return;
-    this.ready = true;
+  private indexKey(sha256: string, demo: boolean) {
+    return `${demo ? "1" : "0"}:${sha256}`;
+  }
+
+  private indexRecord(inv: Investigation) {
+    if (inv.status !== "done") return;
+    const demo = Boolean(inv.report?.demo ?? inv.demo ?? false);
+    this.hashIndex.set(this.indexKey(inv.sha256, demo), inv.id);
+  }
+
+  private async sweepDisk() {
+    this.lastSweep = this.now();
     try {
       await mkdir(this.dir, { recursive: true });
-      const now = Date.now();
+      const t = this.now();
       for (const name of await readdir(this.dir)) {
+        if (!name.endsWith(".json")) continue;
+        const id = name.slice(0, -5);
+        if (!ID_PATTERN.test(id)) continue;
         const file = path.join(this.dir, name);
-        const s = await stat(file);
-        if (now - s.mtimeMs > this.retentionDays * 86_400_000) await rm(file, { force: true });
+        const s = await stat(file).catch(() => null);
+        if (!s || !s.isFile()) continue;
+        if (t - s.mtimeMs > this.retentionDays * 86_400_000) {
+          await rm(file, { force: true }).catch(() => {});
+          continue;
+        }
+        // Populate hash index on startup and recover any running jobs orphaned by a restart.
+        try {
+          const inv = JSON.parse(await readFile(file, "utf8")) as Investigation;
+          if (isExpired(inv, this.retentionDays, t)) {
+            await rm(file, { force: true }).catch(() => {});
+            continue;
+          }
+          if (inv.status === "done") this.indexRecord(inv);
+        } catch {
+          /* ignore unreadable file */
+        }
       }
     } catch {
       /* memory-only */
+    }
+  }
+
+  private async init() {
+    if (!this.ready) {
+      this.ready = true;
+      await this.sweepDisk();
+      return;
+    }
+    if (this.now() - this.lastSweep > SWEEP_INTERVAL_MS) {
+      await this.sweepDisk();
     }
   }
 
@@ -68,12 +176,19 @@ export class FileStore extends MemoryStore {
     if (cached) return cached;
     try {
       const inv = JSON.parse(await readFile(this.file(id), "utf8")) as Investigation;
-      const age = Date.now() - new Date(inv.createdAt).getTime();
-      if (age > this.retentionDays * 86_400_000) {
+      const t = this.now();
+      if (isExpired(inv, this.retentionDays, t)) {
         await this.delete(id);
         return undefined;
       }
+      if (isStaleRunning(inv, t)) {
+        inv.status = "error";
+        inv.error = "This check was interrupted before it finished. Please try again.";
+        await this.put(inv);
+        return inv;
+      }
       this.items.set(id, inv);
+      this.indexRecord(inv);
       return inv;
     } catch {
       return undefined;
@@ -83,6 +198,7 @@ export class FileStore extends MemoryStore {
   override async put(inv: Investigation) {
     await this.init();
     await super.put(inv);
+    this.indexRecord(inv);
     try {
       await writeFile(this.file(inv.id), JSON.stringify(inv), "utf8");
     } catch {
@@ -93,13 +209,34 @@ export class FileStore extends MemoryStore {
   override async delete(id: string) {
     await this.init();
     if (!ID_PATTERN.test(id)) return false;
+    const prev = this.items.get(id);
     const had = await super.delete(id);
+    if (prev) {
+      for (const [k, v] of this.hashIndex.entries()) {
+        if (v === id) this.hashIndex.delete(k);
+      }
+    }
     try {
       await rm(this.file(id));
       return true;
     } catch {
       return had;
     }
+  }
+
+  override async findByHash(sha256: string, opts: FindByHashOptions = {}) {
+    await this.init();
+    const mem = await super.findByHash(sha256, opts);
+    if (mem) return mem;
+    const keys = opts.demo === undefined ? [this.indexKey(sha256, false), this.indexKey(sha256, true)] : [this.indexKey(sha256, opts.demo)];
+    for (const k of keys) {
+      const id = this.hashIndex.get(k);
+      if (!id) continue;
+      const inv = await this.get(id);
+      if (inv && inv.status === "done" && matchesDemo(inv, opts.demo)) return inv;
+      this.hashIndex.delete(k);
+    }
+    return undefined;
   }
 }
 

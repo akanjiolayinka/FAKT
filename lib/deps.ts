@@ -9,21 +9,51 @@ import type { Deps } from "./pipeline/run.ts";
 
 export class NotConfigured extends Error {}
 
-const g = globalThis as unknown as { __faktLimiter?: RateLimiter; __faktCap?: SpendCap };
+type CachedLlm = { key: string; client: OpenAiCompatibleLlm };
+type CachedSearch = { key: string; client: TavilySearch };
+
+const g = globalThis as unknown as {
+  __faktLimiter?: RateLimiter;
+  __faktMediaLimiter?: RateLimiter;
+  __faktReadLimiter?: RateLimiter;
+  __faktCap?: SpendCap;
+  __faktLlm?: CachedLlm;
+  __faktSearch?: CachedSearch;
+};
 
 export function getLimiter(): RateLimiter {
   g.__faktLimiter ??= new RateLimiter(6, 1 / 20); // 6 checks, then one every 20 seconds per visitor
   return g.__faktLimiter;
 }
 
-/** Live providers from config. Throws NotConfigured if any required setting is missing. */
+export function getMediaLimiter(): RateLimiter {
+  g.__faktMediaLimiter ??= new RateLimiter(10, 1 / 10); // separate bucket so attaching screenshots doesn't halve check quota
+  return g.__faktMediaLimiter;
+}
+
+export function getReadLimiter(): RateLimiter {
+  g.__faktReadLimiter ??= new RateLimiter(120, 2); // allows polling every 1.5s while capping random-ID disk probes
+  return g.__faktReadLimiter;
+}
+
+/** Live providers from config. Cached per credential pair so LLM variant fallback is remembered across requests. */
 export function liveProviders(cfg: Config): Pick<Deps, "llm" | "search" | "fetchPage"> {
   if (!cfg.llmBaseUrl || !cfg.llmApiKey || !cfg.modelExtract || !cfg.modelCompare || !cfg.searchApiKey) {
     throw new NotConfigured("FAKT is not set up to check claims yet.");
   }
+  const baseUrl = cfg.llmBaseUrl.trim();
+  const llmKey = cfg.llmApiKey.trim();
+  const llmCacheKey = `${baseUrl}\0${llmKey}`;
+  if (!g.__faktLlm || g.__faktLlm.key !== llmCacheKey) {
+    g.__faktLlm = { key: llmCacheKey, client: new OpenAiCompatibleLlm(baseUrl, llmKey) };
+  }
+  const searchKey = cfg.searchApiKey.trim();
+  if (!g.__faktSearch || g.__faktSearch.key !== searchKey) {
+    g.__faktSearch = { key: searchKey, client: new TavilySearch(searchKey) };
+  }
   return {
-    llm: new OpenAiCompatibleLlm(cfg.llmBaseUrl.trim(), cfg.llmApiKey.trim()),
-    search: new TavilySearch(cfg.searchApiKey.trim()),
+    llm: g.__faktLlm.client,
+    search: g.__faktSearch.client,
     fetchPage: async (url) => (await safeFetchText(url, { maxBytes: 1_000_000 })).body,
   };
 }

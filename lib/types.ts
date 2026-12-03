@@ -48,5 +48,6 @@ export type Investigation = {
   report?: Report;
   tokens: number;
   error?: string;
+  demo?: boolean;
+  deleteTokenHash?: string;
 };
-

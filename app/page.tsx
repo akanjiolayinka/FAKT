@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Footer, Header } from "../components/Chrome.tsx";
 
@@ -15,8 +15,17 @@ const SAFE = [
   { title: "Every source is real", body: "A source only appears if we actually retrieved it. Invented citations are dropped." },
 ];
 
+function heroCredit(): string {
+  try {
+    return readFileSync(path.join(process.cwd(), "public", "images", "CREDIT.txt"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
 export default function Home() {
   const hasPhoto = existsSync(path.join(process.cwd(), "public", "images", "hero.jpg"));
+  const credit = hasPhoto ? heroCredit() : "";
   return (
     <>
       <Header />
@@ -37,6 +46,7 @@ export default function Home() {
             <figure className="photo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/images/hero.jpg" alt="People queuing to vote at a polling station" width={1600} height={900} />
+              {credit ? <figcaption className="credit">{credit}</figcaption> : null}
             </figure>
           ) : null}
         </section>

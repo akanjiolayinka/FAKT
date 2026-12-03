@@ -254,21 +254,24 @@ Create a `.env` file. Never commit real credentials.
 APP_ENV=development
 PROVIDER_MODE=live            # live | fake
 
-LLM_PROVIDER=
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=
 LLM_API_KEY=
 LLM_MODEL_EXTRACT=            # small, cheap model
 LLM_MODEL_COMPARE=
 
-SEARCH_PROVIDER=
+SEARCH_PROVIDER=tavily
 SEARCH_API_KEY=
 
 MAX_CLAIMS=3
 MAX_SOURCES_PER_CLAIM=4
 MAX_INPUT_CHARS=4000
-DAILY_SPEND_CAP=
-MAX_UPLOAD_MB=25
+DAILY_SPEND_CAP_TOKENS=200000
+MAX_UPLOAD_MB=10
 REPORT_RETENTION_DAYS=7
 ```
+
+See [`.env.example`](.env.example) for the authoritative list and defaults; the two files are kept in sync.
 
 Keys are read on the server only. Never place a secret in a `NEXT_PUBLIC_` variable.
 
@@ -276,14 +279,13 @@ Keys are read on the server only. Never place a secret in a `NEXT_PUBLIC_` varia
 
 ## API
 
-Planned endpoints. Not all are implemented yet.
-
   Method     Endpoint                      Purpose
   ---------- ----------------------------- ------------------------------------
-  `POST`     `/api/investigations`         Submit text, a URL or a file
+  `POST`     `/api/investigations`         Submit text or a URL (with an optional screenshot fingerprint)
   `GET`      `/api/investigations/{id}`    Status and report
   `DELETE`   `/api/investigations/{id}`    Delete a report and its data
-  `GET`      `/api/health`                 Health check
+  `POST`     `/api/media`                  Inspect a screenshot: content-sniff, strip metadata, fingerprint
+  `GET`      `/api/health`                 Health check (`{ ok, mode }`)
 
 Investigations return an ID immediately, and the page shows plain progress steps ("Reading your text", "Finding sources", "Comparing") while the work completes.
 

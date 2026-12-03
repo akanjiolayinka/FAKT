@@ -117,9 +117,10 @@ body {
   font-family: var(--font-mono);
   font-size: var(--text-small);
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
-.t-nowrap {
-  white-space: nowrap;
+time {
+  font-variant-numeric: tabular-nums;
 }
 .link {
   text-decoration: underline;
@@ -197,6 +198,7 @@ body {
 /* Top bar */
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
@@ -228,6 +230,10 @@ body {
 }
 .bar-link:hover {
   color: var(--text);
+}
+.bar-link[aria-current="page"] {
+  color: var(--text);
+  font-weight: var(--weight-strong);
 }
 @media (max-width: 40rem) {
   .bar-link {
@@ -322,6 +328,30 @@ body {
 .textarea::placeholder {
   color: var(--text-3);
 }
+.input[type="file"]::file-selector-button {
+  min-height: var(--target-min);
+  margin-right: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-button);
+  font-weight: var(--weight-strong);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.input[type="file"]::file-selector-button:hover {
+  background: var(--surface-raised);
+}
+.counter {
+  font-size: var(--text-small);
+  color: var(--text-3);
+  text-align: right;
+}
+.counter[data-near-limit="true"] {
+  color: var(--warn);
+}
 .error-text {
   display: flex;
   gap: var(--space-2);
@@ -410,6 +440,10 @@ body {
   background: linear-gradient(to bottom, transparent 55%, var(--bg));
 }
 .credit {
+  position: absolute;
+  z-index: 1;
+  right: var(--space-3);
+  bottom: var(--space-3);
   font-size: var(--text-small);
   color: var(--text-3);
 }
@@ -569,10 +603,18 @@ body {
   color: var(--text-2);
 }
 
-/* Forced colours: keep selected and focused states visible */
+/* Forced colours: keep selected and focused states visible, and keep surfaces
+   that rely only on a background colour (removed under forced-colors) from
+   becoming invisible blocks with no edge. */
 @media (forced-colors: active) {
   .tab[aria-pressed="true"] {
     outline: var(--focus-width) solid CanvasText;
+  }
+  .card,
+  .callout,
+  .example,
+  .sheet {
+    border: var(--border-width) solid CanvasText;
   }
 }
 

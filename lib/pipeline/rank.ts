@@ -1,24 +1,111 @@
 const STOP = new Set("a an and are as at be by for from has have in is it its of on or that the this to was were will with not no".split(" "));
 
+const TRACKING_PARAMS = new Set(["fbclid", "gclid", "mc_cid", "mc_eid", "ref", "ref_src", "ref_url", "igshid"]);
+
+const SOCIAL_AND_BLOG_DOMAINS = [
+  "facebook.com",
+  "fb.com",
+  "twitter.com",
+  "x.com",
+  "tiktok.com",
+  "instagram.com",
+  "reddit.com",
+  "youtube.com",
+  "youtu.be",
+  "t.me",
+  "telegram.me",
+  "whatsapp.com",
+  "blogspot.com",
+  "wordpress.com",
+  "medium.com",
+  "substack.com",
+  "tumblr.com",
+  "wixsite.com",
+  "weebly.com",
+  "sites.google.com",
+];
+
+const ELECTORAL_AND_FACTCHECK_DOMAINS = [
+  "inecnigeria.org",
+  "electoralcommission.org.uk",
+  "elections.ca",
+  "elections.org.za",
+  "iebc.or.ke",
+  "africacheck.org",
+  "dubawa.org",
+  "factcheck.org",
+  "fullfact.org",
+  "politifact.com",
+  "snopes.com",
+  "checkyourfact.com",
+  "leadstories.com",
+  "pesacheck.org",
+  "elections.demo.example",
+  "factcheck.demo.example",
+];
+
+const WIRE_AND_MAJOR_NEWS_DOMAINS = [
+  "reuters.com",
+  "apnews.com",
+  "bbc.com",
+  "bbc.co.uk",
+  "aljazeera.com",
+  "dw.com",
+  "afp.com",
+  "npr.org",
+  "pbs.org",
+  "theguardian.com",
+  "premiumtimesng.com",
+  "channelstv.com",
+  "punchng.com",
+];
+
+const DEMO_NEWS_DOMAINS = ["news.demo.example"];
+
+function matchesDomain(host: string, domains: readonly string[]): boolean {
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
 export function terms(s: string): string[] {
   return s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !STOP.has(w));
 }
 
-/** Heuristic authority score from the host name. Higher is more authoritative. Search rank alone never decides. */
+/** Canonicalizes a URL for caching and evidence deduplication (lowercases host, strips fragment & tracking params). */
+export function canonicalUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    u.hash = "";
+    u.hostname = u.hostname.toLowerCase().replace(/\.+$/, "");
+    for (const key of [...u.searchParams.keys()]) {
+      const k = key.toLowerCase();
+      if (k.startsWith("utm_") || TRACKING_PARAMS.has(k)) u.searchParams.delete(key);
+    }
+    u.searchParams.sort();
+    if (u.pathname.length > 1 && u.pathname.endsWith("/")) {
+      u.pathname = u.pathname.replace(/\/+$/, "");
+    }
+    return u.toString();
+  } catch {
+    return rawUrl.replace(/#.*$/, "");
+  }
+}
+
+/**
+ * Authority score from exact domain/TLD registries (higher is more authoritative).
+ * Social/blog denylist is checked first so spoofed subdomains (e.g. inec.blogspot.com) never rank high.
+ */
 export function authorityScore(rawUrl: string): number {
   let host = "";
   try {
-    host = new URL(rawUrl).hostname.toLowerCase();
+    host = new URL(rawUrl).hostname.toLowerCase().replace(/\.+$/, "");
   } catch {
     return 0;
   }
+  if (matchesDomain(host, SOCIAL_AND_BLOG_DOMAINS)) return 0;
   if (/(^|\.)(gov|gob|go|govt)(\.[a-z]{2})?$/.test(host) || /\.gov\.[a-z]{2}$/.test(host)) return 5;
-  if (/(electoral|election|elections|inec|commission)/.test(host)) return 4;
-  if (/(factcheck|fact-check|africacheck|snopes|fullfact|politifact)/.test(host)) return 4;
-  if (/(reuters|apnews|bbc|aljazeera|dw\.com|afp)/.test(host)) return 3;
-  if (/\.(edu|ac\.[a-z]{2})$/.test(host)) return 3;
-  if (/(news|times|post|daily|herald|tribune)/.test(host)) return 2;
-  if (/(facebook|twitter|x\.com|tiktok|instagram|reddit|blogspot|wordpress|medium)/.test(host)) return 0;
+  if (matchesDomain(host, ELECTORAL_AND_FACTCHECK_DOMAINS)) return 4;
+  if (matchesDomain(host, WIRE_AND_MAJOR_NEWS_DOMAINS) || /\.(edu|ac\.[a-z]{2})$/.test(host)) return 3;
+  if (matchesDomain(host, DEMO_NEWS_DOMAINS)) return 2;
   return 1;
 }
 

@@ -2,13 +2,14 @@ import { test, expect } from "bun:test";
 import { FakeLlm, FakeSearch, fakeFetchPage } from "../lib/providers/fake.ts";
 import { getConfig } from "../lib/config.ts";
 import { SpendCap } from "../lib/security/ratelimit.ts";
-import { MemoryStore } from "../lib/store.ts";
-import { createInvestigation, runInvestigation, type Deps } from "../lib/pipeline/run.ts";
+import { MemoryStore, verifyDeleteToken } from "../lib/store.ts";
+import { createInvestigation, fingerprint, runInvestigation, type Deps } from "../lib/pipeline/run.ts";
 import { buildReport, BadModelOutput } from "../lib/pipeline/verify.ts";
 import { parseExtraction } from "../lib/pipeline/extract.ts";
-import { authorityScore, pickExcerpt, terms } from "../lib/pipeline/rank.ts";
-import { htmlToText } from "../lib/pipeline/html.ts";
+import { authorityScore, canonicalUrl, pickExcerpt, terms } from "../lib/pipeline/rank.ts";
+import { extractPageText, htmlToText } from "../lib/pipeline/html.ts";
 import { wrapData } from "../lib/pipeline/prompts.ts";
+import { setLogSink } from "../lib/log.ts";
 import type { Claim } from "../lib/types.ts";
 
 function deps(overrides: Partial<Deps> = {}): Deps {
@@ -25,9 +26,11 @@ function deps(overrides: Partial<Deps> = {}): Deps {
 }
 
 async function check(text: string, d = deps()) {
-  const { id } = await createInvestigation({ kind: "text", text }, d);
-  await runInvestigation(id, d);
-  return (await d.store.get(id))!;
+  const created = await createInvestigation({ kind: "text", text }, d);
+  await runInvestigation(created.id, d);
+  const inv = (await d.store.get(created.id))!;
+  expect(verifyDeleteToken(inv, created.deleteToken)).toBe(true);
+  return inv;
 }
 
 test("demo claim 1 is supported with linked evidence", async () => {
@@ -36,6 +39,7 @@ test("demo claim 1 is supported with linked evidence", async () => {
   expect(inv.report?.label).toBe("supported");
   expect(inv.report?.perClaim[0].evidence.length).toBeGreaterThan(0);
   expect(inv.report?.demo).toBe(true);
+  expect(Number.isInteger(inv.tokens)).toBe(true);
 });
 
 test("demo claim 2 is contradicted", async () => {
@@ -48,11 +52,17 @@ test("demo claim 3 is inconclusive", async () => {
   expect(inv.report?.label).toBe("inconclusive");
 });
 
-test("url input goes through fetchPage and the same pipeline", async () => {
-  const d = deps();
-  const { id } = await createInvestigation({ kind: "url", url: "https://example.com/post" }, d);
+test("url input goes through fetchPage, marks truncation, and canonicalizes cache key", async () => {
+  const longHtml = `<head><title>Election Notice</title></head><nav>Menu</nav><p>${"Polling day has been moved to Friday. ".repeat(200)}</p>`;
+  const d = deps({ fetchPage: async () => longHtml });
+  const { id } = await createInvestigation({ kind: "url", url: "https://EXAMPLE.COM/post/?utm_source=x#top" }, d);
   await runInvestigation(id, d);
-  expect((await d.store.get(id))?.status).toBe("done");
+  const inv = (await d.store.get(id))!;
+  expect(inv.status).toBe("done");
+  expect(inv.input.truncated).toBe(true);
+
+  const second = await createInvestigation({ kind: "url", url: "https://example.com/post" }, d);
+  expect(second.cached).toBe(true);
 });
 
 test("identical submission is served from cache with zero new tokens", async () => {
@@ -74,6 +84,28 @@ test("stops with a clear message when the spend cap is reached", async () => {
   expect(inv.error).toContain("busy");
 });
 
+test("spend cap does not double-count tokens if store write fails", async () => {
+  const cap = new SpendCap(10_000);
+  const inner = new MemoryStore();
+  let writes = 0;
+  const flakyStore = {
+    get: (id: string) => inner.get(id),
+    delete: (id: string) => inner.delete(id),
+    findByHash: (h: string, o?: { demo?: boolean }) => inner.findByHash(h, o),
+    put: async (inv: Parameters<MemoryStore["put"]>[0]) => {
+      writes += 1;
+      if (writes === 4) throw new Error("disk_full"); // fail final done write
+      return inner.put(inv);
+    },
+  };
+  const d = deps({ store: flakyStore, cap });
+  const { id } = await createInvestigation({ kind: "text", text: "Voter registration closes on 30 June at 5pm for everyone" }, d);
+  await runInvestigation(id, d);
+  const inv = (await inner.get(id))!;
+  expect(inv.status).toBe("error");
+  expect(cap.total).toBe(inv.tokens);
+});
+
 const claims: Claim[] = [{ id: "c1", text: "Registration closes on 30 June", query: "q" }];
 const retrieved = [
   { ref: "e1", claimId: "c1", source: "a.example", url: "https://a.example/1", excerpt: "It closes on 30 June.", stance: "context" as const, authority: 1 },
@@ -90,15 +122,31 @@ test("citations the model invented are dropped", () => {
   expect(r.perClaim[0].evidence[0].url).toBe("https://a.example/1");
 });
 
-test("a supported label with no supporting evidence is downgraded", () => {
+test("a supported label with no supporting evidence is downgraded and unverified verdict prose is replaced", () => {
   const raw = JSON.stringify({
-    o: "supported", s: "Yes.", x: "It matches.",
+    o: "supported", s: "Yes, confirmed.", x: "It matches completely.",
     c: [{ i: "c1", l: "supported", n: "ok", e: [{ r: "e99", st: "supports" }] }],
     g: [],
   });
   const r = buildReport(raw, claims, retrieved);
   expect(r.perClaim[0].label).toBe("inconclusive");
   expect(r.label).toBe("inconclusive");
+  expect(r.summary).not.toContain("Yes");
+  expect(r.explanation).not.toContain("matches completely");
+  expect(r.gaps.some((g) => g.includes("could not be verified"))).toBe(true);
+});
+
+test("misleading or review labels with zero verified evidence are downgraded to inconclusive", () => {
+  for (const label of ["misleading", "review"] as const) {
+    const raw = JSON.stringify({
+      o: label, s: "Careful.", x: "Missing context.",
+      c: [{ i: "c1", l: label, n: "check", e: [] }],
+      g: [],
+    });
+    const r = buildReport(raw, claims, retrieved);
+    expect(r.perClaim[0].label).toBe("inconclusive");
+    expect(r.label).toBe("inconclusive");
+  }
 });
 
 test("invalid model output is rejected", () => {
@@ -106,11 +154,33 @@ test("invalid model output is rejected", () => {
   expect(() => buildReport(JSON.stringify({ c: "x" }), claims, retrieved)).toThrow(BadModelOutput);
 });
 
-test("model output that fails twice yields an inconclusive report", async () => {
+test("model output that fails twice yields an inconclusive report with honest reason", async () => {
   const bad = { complete: async () => ({ text: "garbage", tokens: 1 }) };
   const inv = await check("Voter registration closes on 30 June at 5pm for everyone", deps({ llm: bad }));
   expect(inv.status).toBe("done");
   expect(inv.report?.label).toBe("inconclusive");
+  expect(inv.report?.explanation).toContain("usable answer");
+});
+
+test("search outage yields an honest inconclusive report and logs error code without user text", async () => {
+  const logs: string[] = [];
+  const restore = setLogSink((_lvl, line) => logs.push(line));
+  try {
+    const brokenSearch = {
+      search: async () => {
+        throw new Error("search_http_401");
+      },
+    };
+    const secretText = "Voter registration closes on 30 June at 5pm SECRET_MARKER";
+    const inv = await check(secretText, deps({ search: brokenSearch }));
+    expect(inv.status).toBe("done");
+    expect(inv.report?.label).toBe("inconclusive");
+    expect(inv.report?.explanation).toContain("search could not be reached");
+    expect(logs.some((l) => l.includes("search_http_401"))).toBe(true);
+    expect(logs.some((l) => l.includes("SECRET_MARKER"))).toBe(false);
+  } finally {
+    restore();
+  }
 });
 
 test("extraction output is validated and capped", () => {
@@ -119,18 +189,33 @@ test("extraction output is validated and capped", () => {
   expect(() => parseExtraction("{}", 3)).toThrow();
 });
 
-test("ranking prefers official sources and picks relevant excerpts", () => {
-  expect(authorityScore("https://inec.gov.ng/x")).toBeGreaterThan(authorityScore("https://someblog.wordpress.com/x"));
-  expect(authorityScore("https://elections.demo.example/x")).toBeGreaterThan(1);
+test("ranking prefers official sources, blocks spoofed blog/rumor domains, and picks relevant excerpts", () => {
+  expect(authorityScore("https://inec.gov.ng/x")).toBe(5);
+  expect(authorityScore("https://inecnigeria.org/notice")).toBe(4);
+  expect(authorityScore("https://reuters.com/world/election")).toBe(3);
+  expect(authorityScore("https://real-election-commission.info/rumor")).toBe(1);
+  expect(authorityScore("https://fake-inec-news.blogspot.com/post")).toBe(0);
+  expect(authorityScore("https://election-truth.wordpress.com/post")).toBe(0);
+  expect(authorityScore("https://elections.demo.example/x")).toBe(4);
+  expect(canonicalUrl("https://EXAMPLE.COM/a/?utm_source=wa&b=1#sec")).toBe("https://example.com/a?b=1");
+  expect(fingerprint({ kind: "url", url: "https://EXAMPLE.COM/a/" })).toBe(fingerprint({ kind: "url", url: "https://example.com/a" }));
+
   const ex = pickExcerpt("The weather is nice. Registration closes on 30 June. Bring a coat.", terms("registration closes 30 June"), 300);
   expect(ex).toContain("Registration closes");
   expect(pickExcerpt("x".repeat(500), [], 100).length).toBeLessThanOrEqual(100);
 });
 
-test("html is reduced to text without scripts", () => {
-  const t = htmlToText("<title>Hi</title><script>alert(1)</script><p>Hello &amp; welcome</p>", 1000);
-  expect(t).toContain("Hello & welcome");
-  expect(t).not.toContain("alert");
+test("html strips head/nav/footer/scripts, does not duplicate title, and decodes entities", () => {
+  const html = "<head><title>Election Date</title></head><nav>Home About</nav><script>alert(1)</script><p>It&#8217;s confirmed &mdash; hello &amp; welcome</p><footer>Copyright</footer>";
+  const { text, truncated } = extractPageText(html, 1000);
+  expect(truncated).toBe(false);
+  expect(text).toContain("Election Date");
+  expect(text.match(/Election Date/g)?.length).toBe(1);
+  expect(text).toContain("It\u2019s confirmed - hello & welcome");
+  expect(text).not.toContain("alert");
+  expect(text).not.toContain("Home About");
+  expect(text).not.toContain("Copyright");
+  expect(htmlToText(html, 10).length).toBe(10);
 });
 
 test("untrusted text cannot close the data block", () => {

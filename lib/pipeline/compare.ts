@@ -1,5 +1,6 @@
 import type { Claim, Report } from "../types.ts";
 import type { LlmProvider } from "../providers/llm.ts";
+import { logEvent, safeErrorCode } from "../log.ts";
 import { COMPARE_SYSTEM, wrapData } from "./prompts.ts";
 import type { Retrieved } from "./retrieve.ts";
 import { BadModelOutput, buildReport, inconclusiveReport } from "./verify.ts";
@@ -23,20 +24,35 @@ export async function compareEvidence(
   claims: Claim[],
   retrieved: Retrieved[],
   usage: Usage,
+  opts: { investigationId?: string; searchFailed?: boolean } = {},
 ): Promise<Report> {
   if (retrieved.length === 0) {
-    return inconclusiveReport("We could not find sources that speak to this claim.", claims);
+    const reason = opts.searchFailed
+      ? "Our source search could not be reached right now, so no sources were checked."
+      : "We could not find sources that speak to this claim.";
+    return inconclusiveReport(reason, claims);
   }
   const user = wrapData(evidenceBlock(claims, retrieved));
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
+    const t0 = performance.now();
     const res = await llm.complete({ model, system: COMPARE_SYSTEM, user, maxTokens: 700 });
     usage.tokens += res.tokens;
     try {
-      return buildReport(res.text, claims, retrieved);
+      const report = buildReport(res.text, claims, retrieved);
+      logEvent("info", { event: "llm_compare", id: opts.investigationId, ms: performance.now() - t0, tokens: res.tokens });
+      return report;
     } catch (e) {
-      lastError = e instanceof BadModelOutput ? e.message : "error";
+      lastError = e instanceof BadModelOutput ? e.message : safeErrorCode(e);
+      logEvent("warn", {
+        event: "llm_compare_parse_failed",
+        id: opts.investigationId,
+        ms: performance.now() - t0,
+        tokens: res.tokens,
+        code: lastError,
+      });
     }
   }
+  logEvent("warn", { event: "llm_compare_inconclusive", id: opts.investigationId, code: lastError || "parse_failed" });
   return inconclusiveReport("The analysis did not return a usable answer.", claims);
 }

@@ -23,7 +23,8 @@ export function inconclusiveReport(reason: string, claims: Claim[], now = new Da
 
 /**
  * Turns the model's JSON into a Report. Every evidence row is rebuilt from what we actually
- * retrieved, so a source the model made up cannot appear. Labels are checked against stances.
+ * retrieved, so a source the model made up cannot appear. Labels are checked against stances,
+ * and unverified summary/explanation prose is replaced if the verdict is downgraded.
  */
 export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[], now = new Date()): Report {
   const start = raw.indexOf("{");
@@ -39,6 +40,7 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
 
   const byRef = new Map(retrieved.map((r) => [r.ref, r]));
   const perClaim: ClaimResult[] = [];
+  let droppedCitations = false;
 
   for (const claim of claims) {
     const item = (obj.c as Record<string, unknown>[]).find((x) => x && x.i === claim.id);
@@ -47,7 +49,10 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
     if (item && Array.isArray(item.e)) {
       for (const e of item.e as Record<string, unknown>[]) {
         const r = typeof e?.r === "string" ? byRef.get(e.r) : undefined;
-        if (!r || r.claimId !== claim.id || used.has(r.ref)) continue; // drop citations we never retrieved
+        if (!r || r.claimId !== claim.id || used.has(r.ref)) {
+          droppedCitations = true;
+          continue; // drop citations we never retrieved
+        }
         used.add(r.ref);
         evidence.push({
           claimId: claim.id,
@@ -62,23 +67,42 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
     let label: Label = item && isLabel(item.l) ? item.l : "inconclusive";
     let note = str(item?.n, 200);
     const has = (s: Stance) => evidence.some((e) => e.stance === s);
-    if ((label === "supported" && !has("supports")) || (label === "contradicted" && !has("contradicts"))) {
+    const lacksEvidence =
+      (label === "supported" && !has("supports")) ||
+      (label === "contradicted" && !has("contradicts")) ||
+      ((label === "misleading" || label === "review") && evidence.length === 0);
+    if (lacksEvidence) {
       label = "inconclusive";
       note = "The evidence we could verify does not settle this.";
     }
     perClaim.push({ claimId: claim.id, label, note: note || "No note.", evidence });
   }
 
-  let overall: Label = isLabel(obj.o) ? obj.o : "inconclusive";
+  const originalOverall: Label = isLabel(obj.o) ? obj.o : "inconclusive";
+  let overall: Label = originalOverall;
   const labels = perClaim.map((p) => p.label);
+  const totalVerifiedEvidence = perClaim.reduce((n, p) => n + p.evidence.length, 0);
+
   if (overall === "supported" && !labels.includes("supported")) overall = "inconclusive";
   if (overall === "contradicted" && !labels.includes("contradicted")) overall = "inconclusive";
+  if ((overall === "misleading" || overall === "review") && totalVerifiedEvidence === 0) overall = "inconclusive";
   if (labels.includes("supported") && labels.includes("contradicted")) overall = "misleading";
+  if (overall === "supported" && labels.includes("misleading")) overall = "misleading";
 
-  const summary = str(obj.s, 200);
-  const explanation = str(obj.x, 700);
+  let summary = str(obj.s, 200);
+  let explanation = str(obj.x, 700);
   if (!summary || !explanation) throw new BadModelOutput("missing_text");
   const gaps = (Array.isArray(obj.g) ? obj.g : []).map((g) => str(g, 200)).filter(Boolean).slice(0, 4);
+
+  // Never keep unverified model prose when citation verification downgraded the verdict to inconclusive.
+  if (overall === "inconclusive" && originalOverall !== "inconclusive") {
+    summary = "We could not verify enough sources to settle this claim.";
+    explanation =
+      "The sources we retrieved did not directly back up the initial assessment, so this result is marked inconclusive. Check the official election authority before you share this.";
+    if (droppedCitations && gaps.length < 4) {
+      gaps.push("Some cited sources could not be verified against what we retrieved.");
+    }
+  }
 
   return { label: overall, summary, explanation, perClaim, gaps, checkedAt: now.toISOString() };
 }

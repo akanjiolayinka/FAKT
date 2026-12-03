@@ -12,7 +12,14 @@ const EXAMPLES = [
   "A candidate secretly owns twelve printing companies.",
 ];
 
-export function CheckForm() {
+const SUBMIT_TIMEOUT_MS = 15_000;
+const ATTACH_TIMEOUT_MS = 15_000;
+
+function timeoutMessage(e: unknown, fallback: string): string {
+  return e instanceof DOMException && e.name === "TimeoutError" ? "That took too long. Please try again." : fallback;
+}
+
+export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
   const router = useRouter();
   const [mode, setMode] = useState<"text" | "url">("text");
   const [text, setText] = useState("");
@@ -29,7 +36,7 @@ export function CheckForm() {
     if (!file) return;
     setMediaBusy(true);
     try {
-      const res = await fetch("/api/media", { method: "POST", body: file });
+      const res = await fetch("/api/media", { method: "POST", body: file, signal: AbortSignal.timeout(ATTACH_TIMEOUT_MS) });
       const data = (await res.json().catch(() => ({}))) as Partial<Media> & { error?: string };
       if (!res.ok || !data.sha256) {
         setMedia(null);
@@ -38,8 +45,8 @@ export function CheckForm() {
         setMedia({ type: data.type!, sha256: data.sha256, cleanedSha256: data.cleanedSha256!, removed: data.removed ?? [] });
         setMediaName(file.name.slice(0, 80));
       }
-    } catch {
-      setMediaError("We could not reach FAKT. Check your connection and try again.");
+    } catch (e) {
+      setMediaError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
     }
     setMediaBusy(false);
   }
@@ -67,6 +74,7 @@ export function CheckForm() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(mode === "text" ? { kind: "text", text: value, ...(media ? { media } : {}) } : { kind: "url", url: value }),
+        signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !data.id) {
@@ -77,8 +85,8 @@ export function CheckForm() {
       }
       saveHistory({ id: data.id, createdAt: new Date().toISOString(), snippet: value.slice(0, 120) });
       router.push(`/report/${data.id}`);
-    } catch {
-      setError("We could not reach FAKT. Check your connection and try again.");
+    } catch (e) {
+      setError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
       setBusy(false);
     }
   }
@@ -103,9 +111,12 @@ export function CheckForm() {
               aria-describedby="claim-help claim-error"
               aria-invalid={error ? true : undefined}
               placeholder="Paste the message, post or caption here"
-              maxLength={20000}
+              maxLength={maxChars}
             />
-            <p id="claim-help" className="help">We read the text, find checkable claims and look for public sources. Nothing is posted anywhere.</p>
+            <div className="row-between">
+              <p id="claim-help" className="help">We read the text, find checkable claims and look for public sources. Nothing is posted anywhere.</p>
+              <p className="counter" aria-hidden="true" data-near-limit={text.length > maxChars * 0.9}>{text.length}/{maxChars}</p>
+            </div>
           </>
         ) : (
           <>

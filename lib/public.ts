@@ -1,7 +1,7 @@
 import type { Investigation } from "./types.ts";
 
-/** What the browser is allowed to see of a stored investigation. */
-export function toPublic(inv: Investigation) {
+/** What the browser is allowed to see of a stored investigation. Never exposes deleteTokenHash. */
+export function toPublic(inv: Investigation, includeTokens = false) {
   return {
     id: inv.id,
     createdAt: inv.createdAt,
@@ -12,6 +12,7 @@ export function toPublic(inv: Investigation) {
     sha256: inv.sha256,
     claims: inv.claims,
     report: inv.report,
+    ...(includeTokens ? { tokens: inv.tokens } : {}),
   };
 }
 

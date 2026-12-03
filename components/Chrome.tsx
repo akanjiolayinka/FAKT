@@ -1,27 +1,37 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+function current(pathname: string | null, href: string): "page" | undefined {
+  return pathname === href ? "page" : undefined;
+}
 
 export function Header() {
+  const pathname = usePathname();
   return (
     <header className="page bar">
       <Link className="brand" href="/" aria-label="FAKT home">FAKT</Link>
       <nav className="bar-links" aria-label="Main">
-        <Link className="bar-link" href="/history">History</Link>
-        <Link className="bar-link" href="/security">Security</Link>
-        <Link className="btn btn-primary" href="/check">Check a claim</Link>
+        <Link className="bar-link" href="/history" aria-current={current(pathname, "/history")}>History</Link>
+        <Link className="bar-link" href="/security" aria-current={current(pathname, "/security")}>Security</Link>
+        {/* The check page already has its own primary submit button, so the header CTA would be redundant there. */}
+        {pathname !== "/check" ? <Link className="btn btn-primary" href="/check">Check a claim</Link> : null}
       </nav>
     </header>
   );
 }
 
 export function Footer() {
+  const pathname = usePathname();
   return (
     <footer className="page footer">
       {/* History and Security are hidden from the top bar on a phone, so they stay reachable here */}
       <nav aria-label="More">
         <ul className="footer-links">
-          <li><Link href="/check">Check a claim</Link></li>
-          <li><Link href="/history">History</Link></li>
-          <li><Link href="/security">Security</Link></li>
+          <li><Link href="/check" aria-current={current(pathname, "/check")}>Check a claim</Link></li>
+          <li><Link href="/history" aria-current={current(pathname, "/history")}>History</Link></li>
+          <li><Link href="/security" aria-current={current(pathname, "/security")}>Security</Link></li>
         </ul>
       </nav>
       <p className="reading">

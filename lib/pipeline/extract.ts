@@ -1,8 +1,10 @@
 import type { Claim } from "../types.ts";
 import type { LlmProvider } from "../providers/llm.ts";
+import { logEvent, safeErrorCode } from "../log.ts";
 import { EXTRACT_SYSTEM, wrapData } from "./prompts.ts";
 
 export type Usage = { tokens: number };
+export type ExtractResult = { claims: Claim[]; parseFailed: boolean };
 
 function parseJson(text: string): unknown {
   const start = text.indexOf("{");
@@ -33,16 +35,26 @@ export async function extractClaims(
   text: string,
   maxClaims: number,
   usage: Usage,
-): Promise<Claim[]> {
+  investigationId?: string,
+): Promise<ExtractResult> {
   const system = EXTRACT_SYSTEM.replace("{MAX}", String(maxClaims));
   for (let attempt = 0; attempt < 2; attempt++) {
+    const t0 = performance.now();
     const res = await llm.complete({ model, system, user: wrapData(text), maxTokens: 300 });
     usage.tokens += res.tokens;
     try {
-      return parseExtraction(res.text, maxClaims);
-    } catch {
-      /* retry once */
+      const claims = parseExtraction(res.text, maxClaims);
+      logEvent("info", { event: "llm_extract", id: investigationId, ms: performance.now() - t0, tokens: res.tokens, count: claims.length });
+      return { claims, parseFailed: false };
+    } catch (e) {
+      logEvent("warn", {
+        event: "llm_extract_parse_failed",
+        id: investigationId,
+        ms: performance.now() - t0,
+        tokens: res.tokens,
+        code: safeErrorCode(e),
+      });
     }
   }
-  return [];
+  return { claims: [], parseFailed: true };
 }

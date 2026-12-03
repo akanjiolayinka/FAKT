@@ -6,7 +6,8 @@ function int(name: string, fallback: number): number {
 
 export function getConfig() {
   return {
-    dev: process.env.NODE_ENV !== "production",
+    // Unified with next.config.ts (FAKT_DEV is "1" only during `next dev`, never in production).
+    dev: process.env.FAKT_DEV === "1",
     mode: process.env.PROVIDER_MODE === "live" ? ("live" as const) : ("fake" as const),
     llmBaseUrl: process.env.LLM_BASE_URL ?? "",
     llmApiKey: process.env.LLM_API_KEY ?? "",

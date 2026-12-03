@@ -105,7 +105,7 @@ function between(s: string, a: string, b: string): string {
 
 export class FakeLlm implements LlmProvider {
   async complete(req: LlmRequest): Promise<LlmResponse> {
-    const tokens = Math.ceil((req.system.length + req.user.length) / 4) / 10;
+    const tokens = Math.max(1, Math.ceil((req.system.length + req.user.length) / 40));
     if (req.system.includes("TASK:EXTRACT")) {
       const text = between(req.user, "<data>", "</data>");
       const f = pick(text);

@@ -26,6 +26,13 @@ const STEPS: { key: Step; text: string }[] = [
 ];
 
 const STANCE_WORD = { supports: "Supports", contradicts: "Contradicts", context: "Adds context" } as const;
+const POLL_INTERVAL_MS = 1500;
+const POLL_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 15_000;
+
+function timeoutMessage(e: unknown, fallback: string): string {
+  return e instanceof DOMException && e.name === "TimeoutError" ? "That took too long. Please try again." : fallback;
+}
 
 function formatDate(iso?: string) {
   if (!iso) return "";
@@ -38,11 +45,14 @@ export function ReportView({ id }: { id: string }) {
   const [view, setView] = useState<View | null>(null);
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState("");
+  const [timedOut, setTimedOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/investigations/${id}`, { cache: "no-store" });
+      const res = await fetch(`/api/investigations/${id}`, { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const data = (await res.json()) as View & { error?: string };
       if (!res.ok) {
         setProblem(data.error ?? "We could not load that report.");
@@ -50,8 +60,8 @@ export function ReportView({ id }: { id: string }) {
       }
       setView(data);
       return data.status === "running" ? "continue" : "stop";
-    } catch {
-      setProblem("We could not reach FAKT. Check your connection.");
+    } catch (e) {
+      setProblem(timeoutMessage(e, "We could not reach FAKT. Check your connection."));
       return "stop";
     }
   }, [id]);
@@ -59,9 +69,17 @@ export function ReportView({ id }: { id: string }) {
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
+    const deadline = Date.now() + POLL_TIMEOUT_MS;
     const tick = async () => {
       const next = await load();
-      if (alive && next === "continue") timer = setTimeout(tick, 1500);
+      if (!alive) return;
+      if (next === "continue") {
+        if (Date.now() >= deadline) {
+          setTimedOut(true);
+          return;
+        }
+        timer = setTimeout(tick, POLL_INTERVAL_MS);
+      }
     };
     void tick();
     return () => {
@@ -74,14 +92,21 @@ export function ReportView({ id }: { id: string }) {
     if (view?.report) updateHistoryLabel(view.id, LABELS[view.report.label]);
   }, [view?.id, view?.report]);
 
+  // Clears the live region first so a repeated announcement (e.g. copying twice in a row)
+  // is still a DOM change screen readers pick up, not a no-op.
+  function announce(message: string) {
+    setNotice("");
+    requestAnimationFrame(() => setNotice(message));
+  }
+
   async function copySummary() {
     if (!view?.report) return;
     const text = `${LABELS[view.report.label]}: ${view.report.summary}\n${window.location.href}`;
     try {
       await navigator.clipboard.writeText(text);
-      setNotice("Summary copied.");
+      announce("Summary copied.");
     } catch {
-      setNotice("Copy is not available here. Copy the page address instead.");
+      announce("Copy is not available here. Copy the page address instead.");
     }
   }
 
@@ -89,20 +114,33 @@ export function ReportView({ id }: { id: string }) {
     if (!view) return;
     try {
       await navigator.clipboard.writeText(view.sha256);
-      setNotice("Fingerprint copied.");
+      announce("Fingerprint copied.");
     } catch {
-      setNotice("Copy is not available here.");
+      announce("Copy is not available here.");
     }
   }
 
+  function openDelete() {
+    setDeleteError("");
+    dialogRef.current?.showModal();
+  }
+
   async function remove() {
-    const res = await fetch(`/api/investigations/${id}`, { method: "DELETE" });
-    dialogRef.current?.close();
-    if (res.ok) {
-      removeHistory(id);
-      router.push("/check");
-    } else {
-      setNotice("We could not delete that report. Please try again.");
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const res = await fetch(`/api/investigations/${id}`, { method: "DELETE", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      if (res.ok) {
+        removeHistory(id);
+        router.push("/check");
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setDeleteError(data.error ?? "We could not delete that report. Please try again.");
+    } catch (e) {
+      setDeleteError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -132,6 +170,19 @@ export function ReportView({ id }: { id: string }) {
     return wrap(
       <div className="stack-lg reading" aria-busy="true">
         <h1 className="t-title">Loading your report</h1>
+      </div>
+    );
+  }
+
+  if (view.status === "running" && timedOut) {
+    return wrap(
+      <div className="stack-lg reading">
+        <h1 className="t-title">This is taking longer than expected</h1>
+        <p className="t-secondary">Your check is still running. It is taking longer than usual, so something may be stuck.</p>
+        <div className="row">
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
+          <Link className="btn btn-secondary" href="/check">Check something else</Link>
+        </div>
       </div>
     );
   }
@@ -263,19 +314,25 @@ export function ReportView({ id }: { id: string }) {
       <div className="row" role="group" aria-label="Report actions">
         <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
         <Link className="btn btn-secondary" href="/check">Check another</Link>
-        <button type="button" className="btn btn-secondary" onClick={() => dialogRef.current?.showModal()}>Delete report</button>
+        <button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button>
       </div>
       <p className="t-small" role="status" aria-live="polite">{notice}</p>
 
-      <dialog ref={dialogRef} className="sheet" aria-labelledby="del-title">
+      <dialog
+        ref={dialogRef}
+        className="sheet"
+        aria-labelledby="del-title"
+        onClick={(e) => { if (e.target === dialogRef.current) dialogRef.current?.close(); }}
+      >
         <div className="row-between">
           <h2 id="del-title" className="t-heading">Delete this report?</h2>
-          <button type="button" className="btn btn-icon" aria-label="Close" onClick={() => dialogRef.current?.close()}><IconClose /></button>
+          <button type="button" className="btn btn-icon" aria-label="Close" onClick={() => dialogRef.current?.close()} disabled={deleting}><IconClose /></button>
         </div>
         <p className="t-secondary">This removes the report and what you sent from our server. It cannot be undone.</p>
+        {deleteError ? <p className="error-text" role="alert"><IconAlert size={18} /> <span>{deleteError}</span></p> : null}
         <div className="row">
-          <button type="button" className="btn btn-secondary" onClick={() => dialogRef.current?.close()}>Cancel</button>
-          <button type="button" className="btn btn-danger" onClick={remove}>Delete report</button>
+          <button type="button" className="btn btn-secondary" onClick={() => dialogRef.current?.close()} disabled={deleting}>Cancel</button>
+          <button type="button" className="btn btn-danger" onClick={remove} disabled={deleting}>{deleting ? "Deleting…" : "Delete report"}</button>
         </div>
       </dialog>
     </article>

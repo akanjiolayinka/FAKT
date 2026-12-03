@@ -1,7 +1,16 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { test, expect } from "bun:test";
 import { parseCreateRequest, ValidationError } from "../lib/validate.ts";
 import { RateLimiter, SpendCap } from "../lib/security/ratelimit.ts";
-import { MemoryStore, ID_PATTERN, newId } from "../lib/store.ts";
+import { BodyTooLargeError, readBodyWithLimit } from "../lib/security/body.ts";
+import { sameOrigin } from "../lib/security/origin.ts";
+import { signMediaReceipt } from "../lib/security/upload.ts";
+import { FileStore, hashDeleteToken, ID_PATTERN, MemoryStore, newId, STALE_RUNNING_MS, verifyDeleteToken } from "../lib/store.ts";
+import { toPublic } from "../lib/public.ts";
+import { getConfig } from "../lib/config.ts";
+import { liveProviders } from "../lib/deps.ts";
 
 test("accepts text and url, trims and normalises", () => {
   const t = parseCreateRequest({ kind: "text", text: "  Polling   day is   moved to Friday.  " }, 4000);
@@ -55,23 +64,128 @@ test("ids are unguessable and match the pattern", () => {
   expect(ID_PATTERN.test("../../etc/passwd")).toBe(false);
 });
 
-test("memory store finds finished reports by hash", async () => {
-  const s = new MemoryStore();
-  const inv = { id: newId(), createdAt: new Date().toISOString(), status: "done", step: "done", input: { kind: "text", text: "x" }, sha256: "abc", claims: [], tokens: 0 } as const;
-  await s.put(inv as never);
-  expect((await s.findByHash("abc"))?.id).toBe(inv.id);
+test("memory store finds finished reports by hash, verifies delete token, and recovers stale running jobs", async () => {
+  let now = 1_700_000_000_000;
+  const s = new MemoryStore(7, () => now);
+  const token = newId();
+  const inv = {
+    id: newId(),
+    createdAt: new Date(now).toISOString(),
+    status: "done" as const,
+    step: "done" as const,
+    input: { kind: "text" as const, text: "x" },
+    sha256: "abc",
+    claims: [],
+    tokens: 42,
+    demo: true,
+    deleteTokenHash: hashDeleteToken(token),
+  };
+  await s.put(inv);
+  expect((await s.findByHash("abc", { demo: true }))?.id).toBe(inv.id);
+  expect(await s.findByHash("abc", { demo: false })).toBeUndefined();
+  expect(verifyDeleteToken(inv, token)).toBe(true);
+  expect(verifyDeleteToken(inv, "wrong")).toBe(false);
+  expect(verifyDeleteToken(inv, null)).toBe(false);
+
+  const pub = toPublic(inv);
+  expect("deleteTokenHash" in pub).toBe(false);
+  expect("tokens" in pub).toBe(false);
+  expect(toPublic(inv, true).tokens).toBe(42);
+
+  // Stale running investigation recovers to error
+  const stuck = { ...inv, id: newId(), status: "running" as const, step: "sources" as const };
+  await s.put(stuck);
+  now += STALE_RUNNING_MS + 1000;
+  const recovered = await s.get(stuck.id);
+  expect(recovered?.status).toBe("error");
+  expect(recovered?.error).toContain("interrupted");
+
   expect(await s.delete(inv.id)).toBe(true);
   expect(await s.get(inv.id)).toBeUndefined();
 });
 
+test("file store preserves hash cache across restarts and isolates demo vs live", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "fakt-store-"));
+  try {
+    const s1 = new FileStore(dir, 7);
+    const inv = {
+      id: newId(),
+      createdAt: new Date().toISOString(),
+      status: "done" as const,
+      step: "done" as const,
+      input: { kind: "text" as const, text: "Voter registration closes on 30 June" },
+      sha256: "f".repeat(64),
+      claims: [],
+      tokens: 10,
+      demo: false,
+    };
+    await s1.put(inv);
 
-test("media details are validated strictly", () => {
+    // Simulate process restart with a fresh FileStore instance
+    const s2 = new FileStore(dir, 7);
+    expect((await s2.findByHash(inv.sha256, { demo: false }))?.id).toBe(inv.id);
+    expect(await s2.findByHash(inv.sha256, { demo: true })).toBeUndefined();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("media details reject forged removed labels and verify HMAC receipts", () => {
   const h = "a".repeat(64);
-  const ok = parseCreateRequest({ kind: "text", text: "Polling day moved to Friday", media: { type: "png", sha256: h, cleanedSha256: h, removed: [] } }, 4000);
+  const validMedia = { type: "png" as const, sha256: h, cleanedSha256: h, removed: ["Embedded text and comments"] };
+  const receipt = signMediaReceipt(validMedia);
+
+  const ok = parseCreateRequest({ kind: "text", text: "Polling day moved to Friday", media: validMedia, mediaReceipt: receipt }, 4000, {
+    requireMediaReceipt: true,
+  });
   expect(ok.media?.sha256).toBe(h);
-  const bad = (m: unknown) => () => parseCreateRequest({ kind: "text", text: "Polling day moved to Friday", media: m }, 4000);
-  expect(bad({ type: "exe", sha256: h, cleanedSha256: h, removed: [] })).toThrow(ValidationError);
-  expect(bad({ type: "png", sha256: "zz", cleanedSha256: h, removed: [] })).toThrow(ValidationError);
-  expect(bad({ type: "png", sha256: h, cleanedSha256: h, removed: [], extra: 1 })).toThrow(ValidationError);
-  expect(() => parseCreateRequest({ kind: "url", url: "https://example.com", media: { type: "png", sha256: h, cleanedSha256: h, removed: [] } }, 4000)).toThrow(ValidationError);
+
+  const bad = (body: unknown, requireMediaReceipt = false) => () => parseCreateRequest(body, 4000, { requireMediaReceipt });
+  expect(bad({ kind: "text", text: "Polling day moved to Friday", media: { ...validMedia, removed: ["FAKT certified authentic"] } })).toThrow(ValidationError);
+  expect(bad({ kind: "text", text: "Polling day moved to Friday", media: validMedia, mediaReceipt: "bad.receipt" })).toThrow(ValidationError);
+  expect(bad({ kind: "text", text: "Polling day moved to Friday", media: validMedia }, true)).toThrow(ValidationError);
+  expect(bad({ kind: "text", text: "Polling day moved to Friday", mediaReceipt: receipt })).toThrow(ValidationError);
+  expect(bad({ kind: "text", text: "Polling day moved to Friday", media: { type: "exe", sha256: h, cleanedSha256: h, removed: [] } })).toThrow(ValidationError);
+  expect(bad({ kind: "text", text: "Polling day moved to Friday", media: { type: "png", sha256: "zz", cleanedSha256: h, removed: [] } })).toThrow(ValidationError);
+  expect(bad({ kind: "text", text: "Polling day moved to Friday", media: { type: "png", sha256: h, cleanedSha256: h, removed: [], extra: 1 } })).toThrow(ValidationError);
+  expect(bad({ kind: "url", url: "https://example.com", media: validMedia })).toThrow(ValidationError);
+});
+
+test("readBodyWithLimit enforces byte cap even on chunked streams without content-length", async () => {
+  const small = new Request("https://fakt.example/api", { method: "POST", body: "hello" });
+  expect(new TextDecoder().decode(await readBodyWithLimit(small, 10))).toBe("hello");
+
+  const declaredBig = new Request("https://fakt.example/api", {
+    method: "POST",
+    headers: { "content-length": "999999" },
+    body: "x",
+  });
+  await expect(readBodyWithLimit(declaredBig, 10)).rejects.toThrow(BodyTooLargeError);
+
+  const chunked = new Request("https://fakt.example/api", {
+    method: "POST",
+    body: new ReadableStream({
+      start(c) {
+        c.enqueue(new Uint8Array(6));
+        c.enqueue(new Uint8Array(6));
+        c.close();
+      },
+    }),
+  });
+  await expect(readBodyWithLimit(chunked, 10)).rejects.toThrow(BodyTooLargeError);
+});
+
+test("sameOrigin rejects cross-site Sec-Fetch-Site and handles comma-separated x-forwarded-host", () => {
+  expect(sameOrigin(new Headers({ host: "fakt.example", origin: "https://fakt.example" }))).toBe(true);
+  expect(sameOrigin(new Headers({ "x-forwarded-host": "fakt.example, proxy.internal", origin: "https://fakt.example" }))).toBe(true);
+  expect(sameOrigin(new Headers({ host: "fakt.example", origin: "https://evil.example" }))).toBe(false);
+  expect(sameOrigin(new Headers({ host: "fakt.example", "sec-fetch-site": "cross-site" }))).toBe(false);
+});
+
+test("liveProviders reuses the LLM client for matching credentials", () => {
+  const cfg = { ...getConfig(), llmBaseUrl: "https://llm.example/v1", llmApiKey: "k1", modelExtract: "m1", modelCompare: "m2", searchApiKey: "s1" };
+  const a = liveProviders(cfg);
+  const b = liveProviders(cfg);
+  expect(a.llm).toBe(b.llm);
+  expect(a.search).toBe(b.search);
 });
