@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getConfig } from "../../../lib/config.ts";
-import { getLimiter } from "../../../lib/deps.ts";
+import { getMediaLimiter } from "../../../lib/deps.ts";
 import { clientKey } from "../../../lib/security/ratelimit.ts";
 import { sameOrigin } from "../../../lib/security/origin.ts";
-import { inspectImage, UploadError } from "../../../lib/security/upload.ts";
+import { inspectImage, signMediaReceipt, UploadError } from "../../../lib/security/upload.ts";
+import { BodyTooLargeError, readBodyWithLimit } from "../../../lib/security/body.ts";
 import { NO_STORE } from "../../../lib/public.ts";
 
 function fail(message: string, status: number) {
@@ -12,23 +13,24 @@ function fail(message: string, status: number) {
 
 /**
  * Checks an attached screenshot. The file is read in memory, identified by content, and discarded.
- * Only its fingerprints and the list of hidden data found are returned. Nothing is saved.
+ * Only its fingerprints, the list of hidden data found, and a signed receipt are returned. Nothing is saved.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request.headers)) return fail("That request came from somewhere we do not accept.", 403);
-  if (!getLimiter().take(clientKey(request.headers)).ok) return fail("Please wait a moment and try again.", 429);
+  if (!getMediaLimiter().take(clientKey(request.headers)).ok) return fail("Please wait a moment and try again.", 429);
 
   const max = getConfig().maxUploadBytes;
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > max) return fail("That image is too large.", 413);
-
-  const buf = new Uint8Array(await request.arrayBuffer());
+  let buf: Uint8Array;
+  try {
+    buf = await readBodyWithLimit(request, max);
+  } catch (e) {
+    const limitMb = Math.floor(max / 1024 / 1024);
+    return fail(e instanceof BodyTooLargeError ? `That image is too large. The limit is ${limitMb} MB.` : "We could not read that image.", 413);
+  }
   try {
     const r = inspectImage(buf, max);
-    return NextResponse.json(
-      { type: r.type, bytes: r.bytes, sha256: r.sha256, cleanedSha256: r.cleanedSha256, removed: r.removed },
-      { headers: NO_STORE },
-    );
+    const media = { type: r.type, sha256: r.sha256, cleanedSha256: r.cleanedSha256, removed: r.removed };
+    return NextResponse.json({ ...media, bytes: r.bytes, receipt: signMediaReceipt(media) }, { headers: NO_STORE });
   } catch (e) {
     return fail(e instanceof UploadError ? e.message : "We could not read that image.", 400);
   }

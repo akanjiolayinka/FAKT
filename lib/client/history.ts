@@ -1,4 +1,4 @@
-export type HistoryItem = { id: string; createdAt: string; snippet: string; label?: string };
+export type HistoryItem = { id: string; createdAt: string; snippet: string; label?: string; deleteToken?: string };
 const KEY = "fakt:history";
 const MAX = 30;
 
@@ -29,6 +29,11 @@ export function updateHistoryLabel(id: string, label: string) {
 
 export function removeHistory(id: string) {
   write(readHistory().filter((x) => x.id !== id));
+}
+
+/** The delete token is only ever known by the browser that created the report. */
+export function getDeleteToken(id: string): string | undefined {
+  return readHistory().find((x) => x.id === id)?.deleteToken;
 }
 
 export function clearHistory() {

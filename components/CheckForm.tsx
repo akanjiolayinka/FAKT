@@ -27,6 +27,7 @@ export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [media, setMedia] = useState<Media | null>(null);
+  const [mediaReceipt, setMediaReceipt] = useState("");
   const [mediaName, setMediaName] = useState("");
   const [mediaError, setMediaError] = useState("");
   const [mediaBusy, setMediaBusy] = useState(false);
@@ -37,12 +38,14 @@ export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
     setMediaBusy(true);
     try {
       const res = await fetch("/api/media", { method: "POST", body: file, signal: AbortSignal.timeout(ATTACH_TIMEOUT_MS) });
-      const data = (await res.json().catch(() => ({}))) as Partial<Media> & { error?: string };
-      if (!res.ok || !data.sha256) {
+      const data = (await res.json().catch(() => ({}))) as Partial<Media> & { error?: string; receipt?: string };
+      if (!res.ok || !data.sha256 || !data.receipt) {
         setMedia(null);
+        setMediaReceipt("");
         setMediaError(data.error ?? "We could not read that image.");
       } else {
         setMedia({ type: data.type!, sha256: data.sha256, cleanedSha256: data.cleanedSha256!, removed: data.removed ?? [] });
+        setMediaReceipt(data.receipt);
         setMediaName(file.name.slice(0, 80));
       }
     } catch (e) {
@@ -73,17 +76,19 @@ export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
       const res = await fetch("/api/investigations", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(mode === "text" ? { kind: "text", text: value, ...(media ? { media } : {}) } : { kind: "url", url: value }),
+        body: JSON.stringify(
+          mode === "text" ? { kind: "text", text: value, ...(media ? { media, mediaReceipt } : {}) } : { kind: "url", url: value },
+        ),
         signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
       });
-      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { id?: string; deleteToken?: string; error?: string };
       if (!res.ok || !data.id) {
         setError(data.error ?? "Something went wrong. Please try again.");
         setBusy(false);
         fieldRef.current?.focus();
         return;
       }
-      saveHistory({ id: data.id, createdAt: new Date().toISOString(), snippet: value.slice(0, 120) });
+      saveHistory({ id: data.id, createdAt: new Date().toISOString(), snippet: value.slice(0, 120), deleteToken: data.deleteToken });
       router.push(`/report/${data.id}`);
     } catch (e) {
       setError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
@@ -170,7 +175,7 @@ export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
                 <div className="stack">
                   <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
                   <p className="t-mono">{media.sha256}</p>
-                  <div><button type="button" className="btn btn-secondary" onClick={() => { setMedia(null); fileRef.current?.focus(); }}>Remove image</button></div>
+                  <div><button type="button" className="btn btn-secondary" onClick={() => { setMedia(null); setMediaReceipt(""); fileRef.current?.focus(); }}>Remove image</button></div>
                 </div>
               </div>
             ) : null}

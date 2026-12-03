@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LABELS, type Claim, type Media, type Report, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
-import { removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
+import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
 
 type View = {
   id: string;
@@ -48,7 +48,14 @@ export function ReportView({ id }: { id: string }) {
   const [timedOut, setTimedOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [deleteToken, setDeleteToken] = useState<string | undefined>(undefined);
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // Read after mount, like HistoryList: the server render has no localStorage, so this
+  // starts undefined and fills in client-side without causing a hydration mismatch.
+  useEffect(() => {
+    setDeleteToken(getDeleteToken(id));
+  }, [id]);
 
   const load = useCallback(async () => {
     try {
@@ -129,7 +136,11 @@ export function ReportView({ id }: { id: string }) {
     setDeleting(true);
     setDeleteError("");
     try {
-      const res = await fetch(`/api/investigations/${id}`, { method: "DELETE", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const res = await fetch(`/api/investigations/${id}`, {
+        method: "DELETE",
+        headers: deleteToken ? { "X-Delete-Token": deleteToken } : {},
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
       if (res.ok) {
         removeHistory(id);
         router.push("/check");
@@ -314,7 +325,7 @@ export function ReportView({ id }: { id: string }) {
       <div className="row" role="group" aria-label="Report actions">
         <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
         <Link className="btn btn-secondary" href="/check">Check another</Link>
-        <button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button>
+        {deleteToken ? <button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button> : null}
       </div>
       <p className="t-small" role="status" aria-live="polite">{notice}</p>
 
