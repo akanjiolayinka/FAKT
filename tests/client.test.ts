@@ -1,0 +1,116 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import {
+  clearHistory,
+  getDeleteToken,
+  readHistory,
+  removeHistory,
+  saveHistory,
+  updateHistoryLabel,
+  type HistoryItem,
+} from "../lib/client/history.ts";
+
+// bun:test runs with no DOM. history.ts only touches localStorage inside its
+// functions, so a tiny in-memory shim is enough to exercise the real module.
+class MemoryStorage {
+  private store = new Map<string, string>();
+  getItem(key: string) {
+    return this.store.has(key) ? this.store.get(key)! : null;
+  }
+  setItem(key: string, value: string) {
+    this.store.set(key, String(value));
+  }
+  removeItem(key: string) {
+    this.store.delete(key);
+  }
+  clear() {
+    this.store.clear();
+  }
+}
+
+let storage: MemoryStorage;
+
+beforeEach(() => {
+  storage = new MemoryStorage();
+  (globalThis as unknown as { localStorage: MemoryStorage }).localStorage = storage;
+});
+
+afterEach(() => {
+  delete (globalThis as unknown as { localStorage?: MemoryStorage }).localStorage;
+});
+
+test("saveHistory adds newest first and dedupes by id", () => {
+  saveHistory({ id: "a", createdAt: "2026-01-01T00:00:00.000Z", snippet: "first" });
+  saveHistory({ id: "b", createdAt: "2026-01-02T00:00:00.000Z", snippet: "second" });
+  saveHistory({ id: "a", createdAt: "2026-01-03T00:00:00.000Z", snippet: "first again" });
+
+  const items = readHistory();
+  expect(items.map((x) => x.id)).toEqual(["a", "b"]);
+  expect(items[0].snippet).toBe("first again");
+});
+
+test("saveHistory caps the list at 30 items, keeping the newest", () => {
+  for (let i = 0; i < 35; i++) {
+    saveHistory({ id: `id-${i}`, createdAt: new Date(2026, 0, 1).toISOString(), snippet: `#${i}` });
+  }
+  const items = readHistory();
+  expect(items.length).toBe(30);
+  expect(items[0].id).toBe("id-34"); // most recently saved stays first
+  expect(items.find((x) => x.id === "id-0")).toBeUndefined(); // oldest falls off
+});
+
+test("updateHistoryLabel only touches the matching entry", () => {
+  saveHistory({ id: "a", createdAt: "2026-01-01T00:00:00.000Z", snippet: "a" });
+  saveHistory({ id: "b", createdAt: "2026-01-02T00:00:00.000Z", snippet: "b" });
+  updateHistoryLabel("a", "Supported by Evidence");
+
+  const items = readHistory();
+  expect(items.find((x) => x.id === "a")?.label).toBe("Supported by Evidence");
+  expect(items.find((x) => x.id === "b")?.label).toBeUndefined();
+});
+
+test("removeHistory removes only the given id", () => {
+  saveHistory({ id: "a", createdAt: "2026-01-01T00:00:00.000Z", snippet: "a" });
+  saveHistory({ id: "b", createdAt: "2026-01-02T00:00:00.000Z", snippet: "b" });
+  removeHistory("a");
+
+  expect(readHistory().map((x) => x.id)).toEqual(["b"]);
+});
+
+test("clearHistory empties the list", () => {
+  saveHistory({ id: "a", createdAt: "2026-01-01T00:00:00.000Z", snippet: "a" });
+  clearHistory();
+  expect(readHistory()).toEqual([]);
+});
+
+test("getDeleteToken returns the token saved for that id, or undefined", () => {
+  saveHistory({ id: "a", createdAt: "2026-01-01T00:00:00.000Z", snippet: "a", deleteToken: "secret-token" });
+  saveHistory({ id: "b", createdAt: "2026-01-02T00:00:00.000Z", snippet: "b" });
+
+  expect(getDeleteToken("a")).toBe("secret-token");
+  expect(getDeleteToken("b")).toBeUndefined();
+  expect(getDeleteToken("missing")).toBeUndefined();
+});
+
+test("readHistory recovers from corrupted storage instead of throwing", () => {
+  storage.setItem("fakt:history", "{not valid json");
+  expect(readHistory()).toEqual([]);
+});
+
+test("readHistory drops malformed entries but keeps valid ones", () => {
+  storage.setItem(
+    "fakt:history",
+    JSON.stringify([
+      { id: "a", createdAt: "2026-01-01T00:00:00.000Z", snippet: "a" },
+      { createdAt: "2026-01-02T00:00:00.000Z", snippet: "no id" },
+      "not even an object",
+      null,
+    ]),
+  );
+  const items = readHistory();
+  expect(items.map((x: HistoryItem) => x.id)).toEqual(["a"]);
+});
+
+test("readHistory returns an empty list when storage is unset", () => {
+  storage.clear();
+  expect(readHistory()).toEqual([]);
+});

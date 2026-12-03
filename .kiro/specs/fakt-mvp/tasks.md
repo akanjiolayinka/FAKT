@@ -34,5 +34,7 @@ Each milestone ends with: type check and tests pass, commit, push to `origin mai
 
 ## M5 Polish and demo
 - [ ] 5.1 Accessibility pass at 320, 360, 390 and 200% zoom
+      (320 px `.bar` wrap, `forced-colors` borders, `aria-current`, file-input button styling done in code; not yet confirmed with an actual resize/zoom pass in a browser)
 - [x] 5.2 `docs/threat-model.md` and `docs/decisions.md`
 - [ ] 5.3 Demo script, `bun audit`, readiness checklist
+      (`bun audit --audit-level=high` clean; demo script's three claims, `/security` headers, and clean-install checks verified live — see `docs/demo-script.md`; phone/device pass, browser console check, and real tokens-per-check/cost are still outstanding)

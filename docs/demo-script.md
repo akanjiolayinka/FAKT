@@ -58,18 +58,24 @@ Use these three claims from `tests/pipeline.test.ts` and `lib/providers/fake.ts`
 
 Mirror of the "Demo readiness checklist" in `AGENTS.md`, with how to verify each item before the demo.
 
-- [ ] **Clean checkout runs with `bun install --frozen-lockfile --ignore-scripts` and one start command (`bun run dev`).**
+- [x] **Clean checkout runs with `bun install --frozen-lockfile --ignore-scripts` and one start command (`bun run dev`).**
   - *How to verify:* Clone into a fresh folder, run `bun install --frozen-lockfile --ignore-scripts`, then run `bun run dev` and load the home page with no errors.
-- [ ] **A recorded fallback path works with no network (fixtures and fake provider).**
+  - *Verified:* deleted `node_modules`, reinstalled with `bun install --frozen-lockfile --ignore-scripts` (29 packages, clean), then `bun run typecheck && bun test` and `bun run dev` all succeeded.
+- [x] **A recorded fallback path works with no network (fixtures and fake provider).**
   - *How to verify:* Turn off Wi-Fi or unplug the network, run `bun test tests/pipeline.test.ts`, and run a demo check using the offline `FakeLlm` and `FakeSearch` providers.
+  - *Verified:* with no `LLM_*`/`SEARCH_*` keys set (default `PROVIDER_MODE=fake`), submitted all three demo claims below over HTTP end-to-end and got correct labels with zero external calls.
 - [ ] **Core path works on a real phone: paste, wait with clear progress, read the report, open a source.**
   - *How to verify:* Open the app on a phone (or a 360 px viewport), paste one of the three demo claims, watch the step status text update, read the label and plain explanation, and tap a source link.
-- [ ] **Three prepared demo claims: one supported, one contradicted, one inconclusive.**
+  - *Not verified this pass:* only tested at the HTTP/API level (no browser or device available here); still needs a real visual pass.
+- [x] **Three prepared demo claims: one supported, one contradicted, one inconclusive.**
   - *How to verify:* Run all three verbatim claims listed above and confirm they return **Supported by Evidence**, **Contradicted by Evidence**, and **Inconclusive**.
-- [ ] **`/security` page is accurate and the headers shown on it are the real ones.**
+  - *Verified:* all three returned exactly the expected label (`supported`, `contradicted`, `inconclusive`) via the live API.
+- [x] **`/security` page is accurate and the headers shown on it are the real ones.**
   - *How to verify:* Open `/security` in the browser and compare the headers listed on the page against the actual HTTP response headers in the browser network tab or `curl -I`.
+  - *Verified:* fetched `/`, `/check`, `/security`, `/history` directly and confirmed the CSP/HSTS/Permissions-Policy/etc. headers on the wire match what `/security` displays.
 - [ ] **No console errors, no third-party requests (check the network tab), `bun audit` clean at high severity.**
   - *How to verify:* Open browser DevTools (Console and Network tabs) while running a full check and visiting `/security`, confirm zero errors and only same-origin requests, and run `bun audit --audit-level=high`.
+  - *Partially verified:* `bun audit --audit-level=high` reports no vulnerabilities across 62 packages. The browser console/network-tab half still needs an actual browser, not just curl.
 - [ ] **Tokens per investigation and cost per investigation are known and stated in the pitch.**
   - *How to verify:* Run a real investigation with the configured provider, read the logged token count, compute the cost, and replace `TBD` in this script with the measured numbers.
 - [ ] **A 60-second script exists: problem, paste, report, security angle.**

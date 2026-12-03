@@ -1,0 +1,164 @@
+import { afterAll, expect, test } from "bun:test";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { GET as health } from "../app/api/health/route.ts";
+import { POST as createInvestigationRoute } from "../app/api/investigations/route.ts";
+import { DELETE as deleteInvestigationRoute, GET as getInvestigationRoute } from "../app/api/investigations/[id]/route.ts";
+
+// These exercise the real exported route handlers with plain Web Request objects
+// (the handlers only use standard Request/Headers members), not a running server.
+
+const ORIGIN = { origin: "https://fakt.example", host: "fakt.example" };
+const createdIds: string[] = [];
+
+afterAll(async () => {
+  await Promise.all(
+    createdIds.map((id) => rm(path.join(process.cwd(), ".data", "investigations", `${id}.json`), { force: true })),
+  );
+});
+
+function postJson(body: unknown, headers: Record<string, string> = {}, ip = `test-${Math.random()}`) {
+  return new Request("https://fakt.example/api/investigations", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": ip, ...ORIGIN, ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+async function createOne(ip = `test-${Math.random()}`) {
+  const res = await createInvestigationRoute(postJson({ kind: "text", text: "Voter registration closes on 30 June at 5pm" }, {}, ip));
+  const data = (await res.json()) as { id: string; deleteToken: string };
+  createdIds.push(data.id);
+  return { res, data };
+}
+
+test("GET /api/health reports ok and mode, never cached", async () => {
+  const res = await health();
+  expect(res.status).toBe(200);
+  expect(res.headers.get("cache-control")).toBe("no-store");
+  const body = (await res.json()) as { ok: boolean; mode: string };
+  expect(body.ok).toBe(true);
+  expect(["fake", "live"]).toContain(body.mode);
+});
+
+test("POST /api/investigations rejects cross-site origin before anything else", async () => {
+  const res = await createInvestigationRoute(
+    postJson({ kind: "text", text: "Voter registration closes on 30 June at 5pm" }, { origin: "https://evil.example" }),
+  );
+  expect(res.status).toBe(403);
+});
+
+test("POST /api/investigations rejects a non-JSON content type", async () => {
+  const req = new Request("https://fakt.example/api/investigations", {
+    method: "POST",
+    headers: { "content-type": "text/plain", "x-forwarded-for": `test-${Math.random()}`, ...ORIGIN },
+    body: "kind=text&text=hello",
+  });
+  const res = await createInvestigationRoute(req);
+  expect(res.status).toBe(415);
+});
+
+test("POST /api/investigations rejects malformed JSON", async () => {
+  const req = new Request("https://fakt.example/api/investigations", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": `test-${Math.random()}`, ...ORIGIN },
+    body: "{not json",
+  });
+  const res = await createInvestigationRoute(req);
+  expect(res.status).toBe(400);
+});
+
+test("POST /api/investigations rejects an oversized body", async () => {
+  const res = await createInvestigationRoute(postJson({ kind: "text", text: "a".repeat(20_000) }));
+  expect(res.status).toBe(413);
+});
+
+test("POST /api/investigations rejects attached media without a valid receipt", async () => {
+  const h = "a".repeat(64);
+  const res = await createInvestigationRoute(
+    postJson({
+      kind: "text",
+      text: "Voter registration closes on 30 June at 5pm",
+      media: { type: "png", sha256: h, cleanedSha256: h, removed: [] },
+    }),
+  );
+  expect(res.status).toBe(400);
+});
+
+test("POST /api/investigations succeeds and returns an id and a deleteToken", async () => {
+  const { res, data } = await createOne();
+  expect(res.status).toBe(202);
+  expect(typeof data.id).toBe("string");
+  expect(data.id.length).toBeGreaterThan(10);
+  expect(typeof data.deleteToken).toBe("string");
+  expect(data.deleteToken.length).toBeGreaterThan(10);
+});
+
+test("POST /api/investigations rate-limits a single client after enough requests", async () => {
+  const ip = `rate-limit-${Math.random()}`;
+  const results: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const res = await createInvestigationRoute(postJson({ kind: "text", text: `Claim number ${i} about the election` }, {}, ip));
+    results.push(res.status);
+    if (res.status === 202) createdIds.push(((await res.clone().json()) as { id: string }).id);
+  }
+  expect(results).toContain(429);
+  const blocked = results.indexOf(429);
+  expect(blocked).toBeGreaterThan(0); // some requests succeed before the limiter trips
+});
+
+test("GET /api/investigations/[id] returns 404 for an unknown or malformed id", async () => {
+  const unknown = await getInvestigationRoute(new Request("https://fakt.example"), { params: Promise.resolve({ id: "x".repeat(22) }) });
+  expect(unknown.status).toBe(404);
+  const malformed = await getInvestigationRoute(new Request("https://fakt.example"), { params: Promise.resolve({ id: "../../etc/passwd" }) });
+  expect(malformed.status).toBe(404);
+});
+
+test("GET /api/investigations/[id] never exposes deleteTokenHash or raw token fields", async () => {
+  const { data } = await createOne();
+  const res = await getInvestigationRoute(new Request("https://fakt.example"), { params: Promise.resolve({ id: data.id }) });
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as Record<string, unknown>;
+  expect(body.id).toBe(data.id);
+  expect("deleteTokenHash" in body).toBe(false);
+  expect("tokens" in body).toBe(false);
+});
+
+test("DELETE /api/investigations/[id] requires same-origin", async () => {
+  const { data } = await createOne();
+  const req = new Request("https://fakt.example", { method: "DELETE", headers: { origin: "https://evil.example", host: "fakt.example" } });
+  const res = await deleteInvestigationRoute(req, { params: Promise.resolve({ id: data.id }) });
+  expect(res.status).toBe(403);
+});
+
+test("DELETE /api/investigations/[id] rejects a missing or wrong delete token, accepts the right one", async () => {
+  const { data } = await createOne();
+
+  const noToken = await deleteInvestigationRoute(new Request("https://fakt.example", { method: "DELETE", headers: ORIGIN }), {
+    params: Promise.resolve({ id: data.id }),
+  });
+  expect(noToken.status).toBe(403);
+
+  const wrongToken = await deleteInvestigationRoute(
+    new Request("https://fakt.example", { method: "DELETE", headers: { ...ORIGIN, "x-delete-token": "wrong-token" } }),
+    { params: Promise.resolve({ id: data.id }) },
+  );
+  expect(wrongToken.status).toBe(403);
+
+  const rightToken = await deleteInvestigationRoute(
+    new Request("https://fakt.example", { method: "DELETE", headers: { ...ORIGIN, "x-delete-token": data.deleteToken } }),
+    { params: Promise.resolve({ id: data.id }) },
+  );
+  expect(rightToken.status).toBe(200);
+  expect((await rightToken.json()).deleted).toBe(true);
+
+  const goneAfter = await getInvestigationRoute(new Request("https://fakt.example"), { params: Promise.resolve({ id: data.id }) });
+  expect(goneAfter.status).toBe(404);
+});
+
+test("DELETE /api/investigations/[id] returns 404 for an unknown id even with same origin", async () => {
+  const res = await deleteInvestigationRoute(new Request("https://fakt.example", { method: "DELETE", headers: ORIGIN }), {
+    params: Promise.resolve({ id: "y".repeat(22) }),
+  });
+  expect(res.status).toBe(404);
+});
