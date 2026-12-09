@@ -216,7 +216,13 @@ export function requestPinned(
           }
           chunks.push(c);
         });
-        res.on("end", () => done(undefined, { status, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
+        res.on("end", () => {
+          if (!res.complete) return done(new UnsafeUrlError("That website took too long to respond."));
+          done(undefined, { status, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") });
+        });
+        res.on("close", () => {
+          if (!res.complete) done(new UnsafeUrlError("That website took too long to respond."));
+        });
         res.on("error", (e) => done(e instanceof UnsafeUrlError ? e : new UnsafeUrlError("We could not open that link.")));
       },
     );
