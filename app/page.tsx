@@ -1,66 +1,116 @@
 import Link from "next/link";
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { Footer, Header } from "../components/Chrome.tsx";
+import { LabelGlyph, StanceGlyph } from "../components/Icons.tsx";
+import { LABELS, type Label } from "../lib/types.ts";
+
+const FACTS = [
+  { num: "5", title: "Plain labels", body: "Every answer is one of five labels, shown as a word and a shape." },
+  { num: "0", title: "Outside scripts", body: "No trackers, ads or third-party code. Check it on the security page." },
+  { num: "2", title: "AI calls at most", body: "The rest is ordinary code, so each check stays fast and cheap." },
+];
 
 const STEPS = [
-  { title: "Paste or link", body: "Add the message, post or web page you are unsure about." },
+  { title: "Paste or link", body: "Add the message, post or web page you are unsure about. You can attach a screenshot too." },
   { title: "We find sources", body: "FAKT pulls out the claims and looks for official and credible public sources." },
-  { title: "You read the evidence", body: "See what supports the claim, what contradicts it, and what is missing, with links." },
+  { title: "You read the evidence", body: "See what supports the claim, what contradicts it, and what is missing, with links and dates." },
+];
+
+const OUTCOMES: { label: Label; claim: string; why: string }[] = [
+  { label: "supported", claim: "Voter registration closes on 30 June at 5pm.", why: "An official notice gives the same deadline, and a second report repeats it." },
+  { label: "contradicted", claim: "Polling day has been moved to Friday.", why: "The official calendar keeps the original date. No notice of a change exists." },
+  { label: "inconclusive", claim: "A candidate secretly owns twelve printing companies.", why: "We found nothing that confirms or denies it, and we say so instead of guessing." },
 ];
 
 const SAFE = [
-  { title: "Nothing runs from other sites", body: "No trackers, no ads, no outside scripts. Fonts and images come from us." },
+  { title: "Nothing runs from other sites", body: "Fonts and images come from us. A compromised third party cannot run code here." },
   { title: "Links and files are checked first", body: "Private addresses are blocked, and files lose their hidden location data." },
   { title: "Every source is real", body: "A source only appears if we actually retrieved it. Invented citations are dropped." },
 ];
 
-function heroCredit(): string {
-  try {
-    return readFileSync(path.join(process.cwd(), "public", "images", "CREDIT.txt"), "utf8").trim();
-  } catch {
-    return "";
-  }
-}
-
 export default function Home() {
-  const hasPhoto = existsSync(path.join(process.cwd(), "public", "images", "hero.jpg"));
-  const credit = hasPhoto ? heroCredit() : "";
   return (
     <>
       <Header />
       <main id="main">
-        <section className="page hero" aria-labelledby="hero-title">
-          <div className="hero-copy">
-            <h1 id="hero-title" className="t-hero">Check the claim.<br />See the evidence.</h1>
-            <p className="t-secondary">
-              FAKT reads a message or link about an election, finds public sources, and shows you what supports it, what
-              contradicts it, and what is missing.
-            </p>
-            <div className="hero-actions">
-              <Link className="btn btn-primary" href="/check">Check a claim</Link>
-              <a className="btn btn-secondary" href="#how">How it works</a>
+        <div className="hero-stage">
+          <section className="page hero" aria-labelledby="hero-title">
+            <div className="hero-grid">
+              <div className="hero-copy">
+                <p className="eyebrow"><span className="pulse" aria-hidden="true" /> Built for election season</p>
+                <h1 id="hero-title" className="t-hero">Check the claim.<br />See the evidence.</h1>
+                <p className="t-secondary">
+                  FAKT reads a message or link about an election, finds public sources, and shows you what supports it,
+                  what contradicts it, and what is missing.
+                </p>
+                <div className="hero-actions">
+                  <Link className="btn btn-primary" href="/check">Check a claim</Link>
+                  <a className="btn btn-secondary" href="#how">How it works</a>
+                </div>
+              </div>
+
+              <aside className="demo" aria-label="Example of a FAKT check">
+                <div className="demo-head"><span>Example check</span><span>Sample sources</span></div>
+                <p className="demo-claim">&ldquo;Polling day has been moved to Friday. Share with everyone.&rdquo;</p>
+                <ol className="demo-steps">
+                  <li>Reading the message</li>
+                  <li>Finding sources</li>
+                  <li>Comparing what they say</li>
+                </ol>
+                <div className="demo-result">
+                  <p className="verdict" data-label="contradicted"><LabelGlyph label="contradicted" /> {LABELS.contradicted}</p>
+                  <p>The official calendar keeps the original polling date. No notice of a change was issued.</p>
+                  <div className="demo-source">
+                    <p className="t-small"><span className="stance" data-stance="contradicts"><StanceGlyph stance="contradicts" /> contradicts</span> <span>Official election calendar</span> <span>12 May</span></p>
+                    <p className="excerpt">&ldquo;Polling day remains Saturday 12 September. There has been no change.&rdquo;</p>
+                  </div>
+                </div>
+                <p className="demo-foot">An illustration with made-up sources. Real reports link to the pages we actually read.</p>
+              </aside>
             </div>
+          </section>
+        </div>
+
+        <section className="page" aria-label="What FAKT promises">
+          <div className="facts">
+            {FACTS.map((f) => (
+              <div key={f.title} className="fact">
+                <p className="fact-num">{f.num}</p>
+                <h2 className="t-card-title">{f.title}</h2>
+                <p className="t-secondary">{f.body}</p>
+              </div>
+            ))}
           </div>
-          {hasPhoto ? (
-            <figure className="photo">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/hero.jpg" alt="People queuing to vote at a polling station" width={1600} height={900} />
-              {credit ? <figcaption className="credit">{credit}</figcaption> : null}
-            </figure>
-          ) : null}
         </section>
 
         <section id="how" className="page section" aria-labelledby="how-title">
           <div className="section-head"><h2 id="how-title" className="t-title">How it works</h2></div>
           <ol className="steps">
-            {STEPS.map((s) => (
-              <li key={s.title} className="item">
-                <h3 className="t-heading">{s.title}</h3>
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="step-card">
+                <span className="step-num" aria-hidden="true">{i + 1}</span>
+                <h3 className="t-card-title">{s.title}</h3>
                 <p className="t-secondary">{s.body}</p>
               </li>
             ))}
           </ol>
+        </section>
+
+        <section className="page section" aria-labelledby="out-title">
+          <div className="stack-lg">
+            <div className="section-head">
+              <h2 id="out-title" className="t-title">Honest answers, including &ldquo;we don&rsquo;t know&rdquo;</h2>
+              <p className="t-secondary reading">Three examples of what a result looks like. &ldquo;Inconclusive&rdquo; is a real answer, not a failure.</p>
+            </div>
+            <ul className="outcomes">
+              {OUTCOMES.map((o) => (
+                <li key={o.label} className="card">
+                  <p className="verdict verdict-sm" data-label={o.label}><LabelGlyph label={o.label} size={22} /> {LABELS[o.label]}</p>
+                  <p className="t-card-title">{o.claim}</p>
+                  <p className="t-secondary">{o.why}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         <section className="page section" aria-labelledby="safe-title">
@@ -68,8 +118,8 @@ export default function Home() {
             <div className="section-head"><h2 id="safe-title" className="t-title">Built to be safe to use</h2></div>
             <ul className="steps">
               {SAFE.map((s) => (
-                <li key={s.title} className="item">
-                  <h3 className="t-heading">{s.title}</h3>
+                <li key={s.title} className="step-card">
+                  <h3 className="t-card-title">{s.title}</h3>
                   <p className="t-secondary">{s.body}</p>
                 </li>
               ))}
@@ -77,9 +127,16 @@ export default function Home() {
             <div><Link className="btn btn-secondary" href="/security">See how we protect you</Link></div>
           </div>
         </section>
+
+        <section className="page section" aria-labelledby="cta-title">
+          <div className="cta-band">
+            <h2 id="cta-title" className="t-title">Got a message you are not sure about?</h2>
+            <p className="t-secondary">Check it before you share it. It takes a few seconds and needs no account.</p>
+            <Link className="btn btn-primary" href="/check">Check a claim</Link>
+          </div>
+        </section>
       </main>
       <Footer />
     </>
   );
 }
-

@@ -8,6 +8,15 @@ Trust is the feeling. The design says "you can check this yourself", so it is qu
 
 Note on references: the "hallmark" skill named in the brief is not installed here. This file applies the `ui-design` skill method instead, plus the twelve rules below. If you meant a different skill, share it and we reconcile.
 
+## Liveliness (added after owner feedback)
+
+A bare page reads as untrustworthy. The landing page now shows the product at work: a labelled example check in the hero (steps, verdict, one source), a row of three verifiable facts, numbered step cards, three example outcomes and a closing call to action. Rules:
+
+- Show real product output, never decoration. Anything illustrative says so on the page (Example check, Sample sources).
+- Atmosphere is two soft radial glows (--glow-a, --glow-b) and one tinted surface (--surface-tint). No gradients on text, no blobs.
+- Ambient motion is one slow loop, stops under prefers-reduced-motion, and never hides content.
+- Rules 11 and 13 still apply. A real photograph replaces the example card if one is supplied.
+
 ## Rules (binding)
 
 1. Use a small, consistent type scale.
