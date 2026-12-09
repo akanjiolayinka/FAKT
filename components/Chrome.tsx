@@ -31,6 +31,8 @@ export function Footer() {
         <ul className="footer-links">
           <li><Link href="/check" aria-current={current(pathname, "/check")}>Check a claim</Link></li>
           <li><Link href="/history" aria-current={current(pathname, "/history")}>History</Link></li>
+          <li><Link href="/verify" aria-current={current(pathname, "/verify")}>Verify a file</Link></li>
+          <li><Link href="/verify" aria-current={current(pathname, "/verify")}>Verify a file</Link></li>
           <li><Link href="/security" aria-current={current(pathname, "/security")}>Security</Link></li>
         </ul>
       </nav>

@@ -320,6 +320,7 @@ export function ReportView({ id }: { id: string }) {
                 : "No hidden data was found."}{" "}
               The image was not stored. FAKT checked the words you pasted, not the picture, and makes no claim about whether the image is genuine.
             </p>
+            <div><Link className="btn btn-secondary" href={`/verify?report=${encodeURIComponent(id)}`}>Verify a file against this report</Link></div>
           </div>
         ) : null}
       </section>

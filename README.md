@@ -321,6 +321,7 @@ Investigations return an ID immediately, and the page shows plain progress steps
 -   [x] `/security` page
 -   [x] Report sharing
 -   [x] History
+-   [x] Verify a file against a report (`/verify`, hashed in the browser)
 
 **Later**
 
