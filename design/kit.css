@@ -467,42 +467,47 @@ time {
   }
 }
 
-/* Assessment label: a glyph plus a word, never colour alone */
+/* Assessment label: a solid chip with a glyph and a word, never colour alone */
 .verdict {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  font-family: var(--font-title);
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-chip);
+  font-family: var(--font-body);
   font-weight: var(--weight-title);
-  font-size: var(--text-heading);
-  letter-spacing: var(--ls-heading);
-  line-height: var(--lh-heading);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--on-action);
 }
 .verdict svg {
   flex: none;
 }
 .verdict-sm {
-  gap: var(--space-2);
-  font-size: var(--text-card);
-  line-height: var(--lh-card);
-  letter-spacing: var(--ls-body);
+  padding: var(--space-1) var(--space-3);
 }
-.verdict[data-label="supported"] svg {
-  color: var(--ok);
+.verdict[data-label="supported"] {
+  background: var(--chip-ok);
 }
-.verdict[data-label="contradicted"] svg {
-  color: var(--bad);
+.verdict[data-label="contradicted"] {
+  background: var(--chip-bad);
 }
-.verdict[data-label="misleading"] svg {
-  color: var(--warn);
+.verdict[data-label="misleading"] {
+  background: var(--chip-warn);
+  color: var(--chip-warn-text);
 }
-.verdict[data-label="inconclusive"] svg {
-  color: var(--neutral);
+.verdict[data-label="inconclusive"] {
+  background: var(--chip-neutral);
+  color: var(--chip-neutral-text);
 }
-.verdict[data-label="review"] svg {
-  color: var(--info);
+.verdict[data-label="review"] {
+  background: var(--chip-info);
 }
-
 /* Evidence rows */
 .evidence {
   display: grid;
@@ -713,21 +718,23 @@ time {
     gap: var(--space-7);
   }
 }
-.eyebrow {
+.eyebrow,
+.kicker {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--text-2);
+  color: var(--brand);
   font-size: var(--text-small);
-}
-.eyebrow svg {
-  color: var(--ok);
+  font-weight: var(--weight-title);
+  line-height: var(--lh-small);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
 }
 .pulse {
   width: var(--space-2);
   height: var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--ok);
+  background: var(--brand);
   animation: pulse 2s var(--ease) infinite;
 }
 @keyframes pulse {
@@ -823,9 +830,7 @@ time {
 
 .facts {
   display: grid;
-  gap: var(--space-5);
-  padding-block: var(--space-6);
-  border-block: var(--border-width) solid var(--hairline);
+  gap: var(--space-4);
 }
 @media (min-width: 48rem) {
   .facts {
@@ -835,8 +840,14 @@ time {
 .fact {
   display: grid;
   gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-5);
+  background: var(--surface);
+  border: var(--border-width) solid var(--hairline);
+  border-radius: var(--radius-card);
 }
 .fact-num {
+  color: var(--brand);
   font-family: var(--font-title);
   font-weight: var(--weight-title);
   font-size: var(--text-title);
@@ -845,6 +856,8 @@ time {
 }
 
 .step-card {
+  border: var(--border-width) solid var(--hairline);
+  box-shadow: var(--shadow-card);
   display: grid;
   gap: var(--space-3);
   align-content: start;
@@ -896,6 +909,110 @@ time {
   }
 }
 
+/* Dark band: one per page, mirrors the deck's "How it works" slide */
+.band {
+  background: var(--band-bg);
+  color: var(--band-text);
+  --text: var(--band-text);
+  --text-2: var(--band-text-2);
+  --text-3: var(--band-text-2);
+  --brand: var(--band-accent);
+  --hairline: var(--band-line);
+}
+.band .kicker {
+  color: var(--band-accent);
+}
+.band-steps {
+  display: grid;
+  gap: var(--space-5);
+}
+@media (min-width: 48rem) {
+  .band-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.band-step {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  border-top: var(--focus-width) solid var(--band-accent);
+  padding-top: var(--space-4);
+}
+.band-num {
+  color: var(--band-accent);
+  font-variant-numeric: tabular-nums;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tag {
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--band-line);
+  border-radius: var(--radius-chip);
+  color: var(--band-text-2);
+  font-size: var(--text-small);
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.brand-mark svg {
+  color: var(--brand);
+}
+
+/* App screens: page header, stat tiles, report list */
+.app-head {
+  display: grid;
+  gap: var(--space-3);
+}
+.tiles {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, 1fr);
+}
+@media (min-width: 48rem) {
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.tile {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: var(--border-width) solid var(--hairline);
+  border-radius: var(--radius-card);
+  font-size: var(--text-card);
+  line-height: var(--lh-card);
+}
+.tile-num {
+  font-family: var(--font-title);
+  font-weight: var(--weight-title);
+  font-size: var(--text-title);
+  line-height: var(--lh-title);
+  letter-spacing: var(--ls-title);
+  font-variant-numeric: tabular-nums;
+}
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface);
+  border: var(--border-width) solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+.rule-accent {
+  width: var(--space-7);
+  height: var(--focus-width);
+  background: var(--brand);
+  border: 0;
+}
 /* Forced colours: keep selected and focused states visible, and keep surfaces
    that rely only on a background colour (removed under forced-colors) from
    becoming invisible blocks with no edge. Kept last in the file so these rules

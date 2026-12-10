@@ -1,37 +1,52 @@
 /* Every raw style value in FAKT lives here and nowhere else. See design.md. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Colour */
-  --bg: #0b0b0c;
-  --surface: #151517;
-  --surface-raised: #1d1d20;
-  --hairline: #26262a;
-  --edge: #6b6b72;
-  --text: #f5f5f2;
-  --text-2: #a1a1a6;
-  --text-3: #8a8a90;
-  --action: #ffffff;
-  --on-action: #000000;
-  --focus: #6cb6ff;
-  --scrim: rgb(0 0 0 / 0.6);
+  /* Colour: warm paper, navy ink, one green. Matches the team deck. */
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-raised: #efefeb;
+  --hairline: #e1e3e6;
+  --edge: #7a8494;
+  --text: #0f1b2d;
+  --text-2: #475467;
+  --text-3: #5b6678;
+  --action: #0f1b2d;
+  --on-action: #ffffff;
+  --focus: #1d5fd1;
+  --scrim: rgb(15 27 45 / 0.5);
+  --brand: #15803d;
+  --brand-soft: #e7f4ec;
 
-  /* Atmosphere: soft light behind key areas, and a tinted surface for the live example */
-  --glow-a: rgb(108 182 255 / 0.18);
-  --glow-b: rgb(74 222 128 / 0.1);
-  --surface-tint: #111a24;
-  --edge-soft: #34343a;
+  /* Atmosphere */
+  --glow-a: rgb(21 128 61 / 0.1);
+  --glow-b: rgb(29 95 209 / 0.07);
+  --surface-tint: #ffffff;
+  --edge-soft: #d5d9df;
 
-  /* Assessment states */
-  --ok: #4ade80;
-  --bad: #ff6b6b;
-  --warn: #f5b942;
-  --neutral: #b4b4ba;
-  --info: #6cb6ff;
+  /* Dark band (used once per page, like the deck's "How it works" slide) */
+  --band-bg: #0f1b2d;
+  --band-text: #ffffff;
+  --band-text-2: #b4bfce;
+  --band-line: #2c3b52;
+  --band-accent: #4fd1c5;
 
+  /* Assessment states: text/glyph colours (on light) and solid chips (white or navy text) */
+  --ok: #15803d;
+  --bad: #b42318;
+  --warn: #b45309;
+  --neutral: #5b6678;
+  --info: #1d5fd1;
+  --chip-ok: #15803d;
+  --chip-bad: #b42318;
+  --chip-warn: #e0a12e;
+  --chip-warn-text: #0f1b2d;
+  --chip-neutral: #dfe4ea;
+  --chip-neutral-text: #0f1b2d;
+  --chip-info: #1d5fd1;
   /* Type families */
   --font-body: "Inter", system-ui, sans-serif;
-  --font-title: "Inter Tight", system-ui, sans-serif;
+  --font-title: "Space Grotesk", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Type scale (mobile) */
@@ -52,15 +67,15 @@
   --lh-card: 1.45;
   --lh-small: 1.4;
 
-  --ls-hero: -0.035em;
-  --ls-title: -0.03em;
-  --ls-heading: -0.015em;
-  --ls-card-title: -0.01em;
+  --ls-hero: -0.03em;
+  --ls-title: -0.02em;
+  --ls-heading: -0.01em;
+  --ls-card-title: -0.005em;
   --ls-body: 0;
   --ls-small: 0.005em;
 
   --weight-body: 400;
-  --weight-title: 500;
+  --weight-title: 600;
   --weight-strong: 500;
 
   /* Space (4px base) */
@@ -83,9 +98,9 @@
   --textarea-min: 11rem;
 
   /* Shape */
-  --radius-card: 1.25rem;
-  --radius-input: 0.875rem;
-  --radius-sheet: 1.75rem;
+  --radius-card: 0.75rem;
+  --radius-input: 0.625rem;
+  --radius-sheet: 1rem;
   --radius-pill: 999px;
 
   /* Controls */
@@ -97,7 +112,10 @@
   --opacity-disabled: 0.45;
 
   /* Elevation and layers */
-  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
+  --shadow-sheet: 0 -8px 32px rgb(15 27 45 / 0.18);
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.06), 0 8px 24px rgb(15 27 45 / 0.06);
+  --label-tracking: 0.12em;
+  --radius-chip: 0.25rem;
   --z-nav: 10;
   --z-sheet: 20;
 
