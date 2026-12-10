@@ -2,11 +2,17 @@ import Link from "next/link";
 import { Footer, Header } from "../components/Chrome.tsx";
 import { LabelGlyph, StanceGlyph } from "../components/Icons.tsx";
 import { LABELS, type Label } from "../lib/types.ts";
+import { GuaranteeNote } from "../components/Weighing.tsx";
+import { TIERS } from "../lib/pipeline/weigh.ts";
+
+const WEIGHTS = TIERS.filter((t) => ["official", "electoral", "news", "social"].includes(t.tier))
+  .map((t) => `${t.name.split(" ")[0]} ${t.weight.toFixed(2)}`)
+  .join(", ");
 
 const FACTS = [
   { num: "5", title: "Plain labels", body: "Every answer is one of five labels, shown as a word and a shape." },
   { num: "0", title: "Outside scripts", body: "No trackers, ads or third-party code. Check it on the security page." },
-  { num: "2", title: "AI calls at most", body: "The rest is ordinary code, so each check stays fast and cheap." },
+  { num: "2", title: "AI calls at most", body: "Weighing and the final checks are ordinary code you can read on the method page." },
 ];
 
 const STEPS = [
@@ -150,6 +156,27 @@ export default function Home() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section className="page section" aria-labelledby="weigh-title">
+          <div className="stack-lg">
+            <div className="section-head">
+              <p className="kicker">Not AI alone</p>
+              <h2 id="weigh-title" className="t-title">The AI reads. Published rules decide.</h2>
+              <p className="t-secondary reading">
+                Each source counts by who published it, how recent it is and whether it is independent. If the weighed evidence is
+                too thin for the AI&rsquo;s answer, the rules change it, and the report shows you that they did.
+              </p>
+            </div>
+            <ol className="pipe">
+              <li className="pipe-step" data-who="AI"><span className="pipe-who">01 &middot; AI</span><h3 className="t-card-title">Find the claims</h3><p className="t-secondary">Up to three checkable claims per message.</p></li>
+              <li className="pipe-step" data-who="Code"><span className="pipe-who">02 &middot; Code</span><h3 className="t-card-title">Collect sources</h3><p className="t-secondary">Web search plus curated reference facts from official publications.</p></li>
+              <li className="pipe-step" data-who="AI"><span className="pipe-who">03 &middot; AI</span><h3 className="t-card-title">Read the sources</h3><p className="t-secondary">Which way does each one point? It cannot add sources of its own.</p></li>
+              <li className="pipe-step" data-who="Code"><span className="pipe-who">04 &middot; Code</span><h3 className="t-card-title">Weigh and decide</h3><p className="t-secondary">{WEIGHTS}, and more.</p></li>
+            </ol>
+            <GuaranteeNote className="reading" />
+            <div><Link className="btn btn-secondary" href="/method">See every rule and weight</Link></div>
           </div>
         </section>
 

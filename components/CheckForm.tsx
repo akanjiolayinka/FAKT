@@ -9,6 +9,7 @@ import type { Media } from "../lib/types.ts";
 const EXAMPLES = [
   "Voter registration closes on 30 June at 5pm. Share with everyone!",
   "URGENT: Polling day has been moved to Friday. Tell your family.",
+  "Official results will be announced on WhatsApp, join the group.",
   "A candidate secretly owns twelve printing companies.",
 ];
 

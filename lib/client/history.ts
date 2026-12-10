@@ -1,4 +1,4 @@
-export type HistoryItem = { id: string; createdAt: string; snippet: string; label?: string; deleteToken?: string };
+export type HistoryItem = { id: string; createdAt: string; snippet: string; label?: string; strength?: string; deleteToken?: string };
 const KEY = "fakt:history";
 const MAX = 30;
 
@@ -23,8 +23,8 @@ export function saveHistory(item: HistoryItem) {
   write([item, ...readHistory().filter((x) => x.id !== item.id)]);
 }
 
-export function updateHistoryLabel(id: string, label: string) {
-  write(readHistory().map((x) => (x.id === id ? { ...x, label } : x)));
+export function updateHistoryLabel(id: string, label: string, strength?: string) {
+  write(readHistory().map((x) => (x.id === id ? { ...x, label, ...(strength ? { strength } : {}) } : x)));
 }
 
 export function removeHistory(id: string) {

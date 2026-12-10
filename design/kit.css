@@ -1332,6 +1332,297 @@ time {
   background: linear-gradient(to top, var(--surface) 70%, transparent);
 }
 
+/* Evidence weighing */
+.meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+  font-weight: var(--weight-title);
+  color: var(--text);
+}
+.meter-bars {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.meter-bars span {
+  width: var(--space-4);
+  height: var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--surface-raised);
+  border: var(--border-width) solid var(--edge-soft);
+}
+.meter[data-strength="strong"] .meter-bars span[data-on="true"] {
+  background: var(--chip-ok);
+  border-color: var(--chip-ok);
+}
+.meter[data-strength="moderate"] .meter-bars span[data-on="true"] {
+  background: var(--info);
+  border-color: var(--info);
+}
+.meter[data-strength="limited"] .meter-bars span[data-on="true"] {
+  background: var(--chip-warn);
+  border-color: var(--chip-warn);
+}
+.meter-sm .meter-bars span {
+  width: var(--space-3);
+}
+.weigh-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg);
+  border-radius: var(--radius-input);
+}
+.balance {
+  display: grid;
+  gap: var(--space-1);
+}
+.balance-bar {
+  width: 100%;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.balance-bar rect {
+  fill: currentColor;
+}
+.balance-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.rule-note {
+  padding: var(--space-2) var(--space-3);
+  border-left: var(--focus-width) solid var(--chip-warn);
+  background: var(--surface);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+}
+.callout-rule {
+  border-left: var(--space-1) solid var(--chip-warn);
+}
+.evidence-weight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tier {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-chip);
+  border: var(--border-width) solid var(--edge-soft);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+  font-weight: var(--weight-title);
+}
+.tier[data-tier="official"],
+.tier[data-tier="electoral"] {
+  border-color: var(--chip-ok);
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+}
+.tier[data-tier="news"] {
+  border-color: var(--info);
+  color: var(--info);
+}
+.tier[data-tier="social"] {
+  border-color: var(--chip-warn);
+  color: var(--warn);
+}
+.guarantee {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) dashed var(--edge);
+  border-radius: var(--radius-input);
+  color: var(--text-2);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+}
+.guarantee strong {
+  color: var(--text);
+}
+.checklist-warn li::before {
+  background: var(--chip-warn);
+}
+.signals {
+  border-top: var(--space-1) solid var(--chip-warn);
+}
+
+/* Pipeline: which steps are AI and which are code */
+.pipe {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (min-width: 48rem) {
+  .pipe {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.pipe-step {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: var(--border-width) solid var(--hairline);
+  border-top: var(--space-1) solid var(--info);
+  border-radius: var(--radius-card);
+  font-size: var(--text-card);
+  line-height: var(--lh-card);
+}
+.pipe-step[data-who="Code"] {
+  border-top-color: var(--brand);
+}
+.pipe-compact .pipe-step {
+  background: var(--bg);
+  padding: var(--space-3);
+}
+.pipe-who {
+  color: var(--info);
+  font-size: var(--text-small);
+  font-weight: var(--weight-title);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+}
+.pipe-step[data-who="Code"] .pipe-who {
+  color: var(--brand-ink);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-card);
+  line-height: var(--lh-card);
+}
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-2);
+  border-bottom: var(--border-width) solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+.table th {
+  color: var(--text-3);
+  font-size: var(--text-small);
+  font-weight: var(--weight-title);
+}
+.table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-title);
+}
+
+/* Dashboard: live status and charts */
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-card);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+}
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--band-text-2);
+}
+.status-item svg {
+  color: var(--band-accent);
+}
+.status-live {
+  color: var(--band-text);
+  font-weight: var(--weight-title);
+}
+.status-live .pulse {
+  background: var(--band-accent);
+}
+@media (min-width: 64rem) {
+  .samples-4,
+  .samples:has(> li:nth-child(4)) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .samples:has(> li:nth-child(4)) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.report-row .meter {
+  color: var(--text-2);
+}
+.activity {
+  display: grid;
+  gap: var(--space-1);
+}
+.activity svg {
+  width: 100%;
+  height: var(--space-8);
+}
+.activity rect {
+  fill: currentColor;
+}
+.col {
+  color: var(--edge);
+}
+.col-today {
+  color: var(--brand);
+}
+.col-empty {
+  color: var(--hairline);
+}
+.activity-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--text-small);
+}
+.tier-bars {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+.tier-bars li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 40%) 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tier-bars svg {
+  width: 100%;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.tier-bars rect {
+  fill: currentColor;
+}
+.tier-fill {
+  color: var(--edge);
+}
+.tier-fill[data-tier="official"],
+.tier-fill[data-tier="electoral"] {
+  color: var(--chip-ok);
+}
+.tier-fill[data-tier="news"] {
+  color: var(--info);
+}
+.tier-fill[data-tier="social"] {
+  color: var(--chip-warn);
+}
+.tier-name {
+  color: var(--text-2);
+}
 /* Forced colours: keep selected and focused states visible, and keep surfaces
    that rely only on a background colour (removed under forced-colors) from
    becoming invisible blocks with no edge. Kept last in the file so these rules

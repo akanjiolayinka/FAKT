@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { LABELS, type Claim, type Media, type Report, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
 import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
+import { BalanceBar, GuaranteeNote, StrengthMeter, STRENGTH_WORD, TierTag } from "./Weighing.tsx";
 
 type View = {
   id: string;
@@ -97,7 +98,7 @@ export function ReportView({ id }: { id: string }) {
   }, [load]);
 
   useEffect(() => {
-    if (view?.report) updateHistoryLabel(view.id, LABELS[view.report.label]);
+    if (view?.report) updateHistoryLabel(view.id, LABELS[view.report.label], view.report.strength);
   }, [view?.id, view?.report]);
 
   // Clears the live region first so a repeated announcement (e.g. copying twice in a row)
@@ -109,7 +110,8 @@ export function ReportView({ id }: { id: string }) {
 
   async function copySummary() {
     if (!view?.report) return;
-    const text = `${LABELS[view.report.label]}: ${view.report.summary}\n${window.location.href}`;
+    const strength = view.report.strength ? ` (${STRENGTH_WORD[view.report.strength].toLowerCase()})` : "";
+    const text = `${LABELS[view.report.label]}${strength}: ${view.report.summary}\nAutomated check by FAKT, not a guarantee. Sources: ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(text);
       announce("Summary copied.");
@@ -239,8 +241,9 @@ export function ReportView({ id }: { id: string }) {
   const checkedOn = formatDate(r.checkedAt);
 
   const allEvidence = r.perClaim.flatMap((pc) => pc.evidence);
-  const nSupport = allEvidence.filter((e) => e.stance === "supports").length;
-  const nContra = allEvidence.filter((e) => e.stance === "contradicts").length;
+  const sites = new Set(allEvidence.map((e) => { try { return new URL(e.url).hostname; } catch { return e.url; } })).size;
+  const references = allEvidence.filter((e) => e.reference).length;
+  const ruled = r.perClaim.filter((pc) => pc.weighing?.adjusted).length;
 
   return wrap(
     <article className="stack-lg">
@@ -249,10 +252,13 @@ export function ReportView({ id }: { id: string }) {
           <p className="kicker">Assessment</p>
           <p className="t-small">Checked <time dateTime={r.checkedAt}>{checkedOn}</time></p>
         </div>
-        <p className="verdict" data-label={r.label}>
-          <LabelGlyph label={r.label} size={20} />
-          <span>{LABELS[r.label]}</span>
-        </p>
+        <div className="row">
+          <p className="verdict" data-label={r.label}>
+            <LabelGlyph label={r.label} size={20} />
+            <span>{LABELS[r.label]}</span>
+          </p>
+          {r.strength ? <StrengthMeter strength={r.strength} /> : null}
+        </div>
         <h1 className="t-title reading">{r.summary}</h1>
         <section className="stack reading" aria-labelledby="why">
           <h2 id="why" className="t-card-title">Why</h2>
@@ -261,9 +267,16 @@ export function ReportView({ id }: { id: string }) {
         <ul className="report-stats" aria-label="What this report is based on">
           <li><span className="tile-num">{r.perClaim.length}</span><span className="t-small">{r.perClaim.length === 1 ? "claim checked" : "claims checked"}</span></li>
           <li><span className="tile-num">{allEvidence.length}</span><span className="t-small">verified sources</span></li>
-          <li data-stance="supports"><span className="tile-num">{nSupport}</span><span className="t-small">support it</span></li>
-          <li data-stance="contradicts"><span className="tile-num">{nContra}</span><span className="t-small">contradict it</span></li>
+          <li><span className="tile-num">{sites}</span><span className="t-small">{sites === 1 ? "independent site" : "independent sites"}</span></li>
+          <li><span className="tile-num">{references}</span><span className="t-small">{references === 1 ? "reference fact" : "reference facts"}</span></li>
         </ul>
+        {ruled ? (
+          <p className="callout callout-rule" role="note">
+            <IconInfo />
+            <span>The rules changed the first AI assessment on {ruled === 1 ? "one claim" : `${ruled} claims`} after weighing the sources. See the evidence below.</span>
+          </p>
+        ) : null}
+        <GuaranteeNote />
         <div className="row" role="group" aria-label="Report actions">
           <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
           <Link className="btn btn-secondary" href="/check">Check another</Link>
@@ -291,6 +304,20 @@ export function ReportView({ id }: { id: string }) {
                   <span>{LABELS[pc.label]}</span>
                 </p>
                 <p className="t-secondary">{pc.note}</p>
+                {pc.weighing ? (
+                  <div className="weigh-box">
+                    <div className="row-between">
+                      <p className="t-small">How the sources weigh up</p>
+                      <StrengthMeter strength={pc.weighing.strength} compact />
+                    </div>
+                    <BalanceBar support={pc.weighing.support} contradict={pc.weighing.contradict} />
+                    {pc.weighing.adjusted ? (
+                      <p className="rule-note">
+                        <strong>Changed by the rules:</strong> the AI first said &ldquo;{LABELS[pc.weighing.adjusted.from]}&rdquo;. {pc.weighing.adjusted.reason}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {pc.evidence.length === 0 ? (
                   <p className="t-small">No verified sources for this claim.</p>
                 ) : (
@@ -300,8 +327,14 @@ export function ReportView({ id }: { id: string }) {
                         <p className="evidence-head">
                           <span className="stance" data-stance={e.stance}><StanceGlyph stance={e.stance} /> {STANCE_WORD[e.stance]}</span>
                           <span>{e.source}</span>
-                          {e.date ? <time dateTime={e.date}>{formatDate(e.date)}</time> : null}
+                          {e.date ? <time dateTime={e.date}>{e.reference ? "reviewed " : ""}{formatDate(e.date)}</time> : null}
                         </p>
+                        {e.tier ? (
+                          <p className="evidence-weight">
+                            <TierTag tier={e.tier} reference={e.reference} />
+                            {typeof e.weight === "number" ? <span className="t-small">counts {e.weight.toFixed(2)}</span> : null}
+                          </p>
+                        ) : null}
                         <blockquote className="excerpt">{e.excerpt}</blockquote>
                         <a className="link link-action" href={e.url} target="_blank" rel="noopener noreferrer">
                           Open source<span className="sr-only">: {e.source} (opens in a new tab)</span> <IconExternal />
@@ -326,6 +359,14 @@ export function ReportView({ id }: { id: string }) {
         </div>
 
         <aside className="stack" aria-label="About this result">
+          {r.signals && r.signals.length ? (
+            <section className="panel signals" aria-labelledby="signs">
+              <h2 id="signs" className="t-card-title">Warning signs in the message</h2>
+              <ul className="checklist checklist-warn">{r.signals.map((sg) => <li key={sg.id}>{sg.text}</li>)}</ul>
+              <p className="t-small">Common in false messages, found by simple checks. They do not decide the result.</p>
+            </section>
+          ) : null}
+
           <section className="panel" aria-labelledby="sent">
             <h2 id="sent" className="t-card-title">What you sent</h2>
             <p className="sent-text">{view.input.kind === "url" ? view.input.url : view.input.text}</p>
@@ -356,7 +397,8 @@ export function ReportView({ id }: { id: string }) {
           <section className="band band-card" aria-labelledby="about">
             <p className="kicker">Automated result</p>
             <h2 id="about" className="t-card-title">An investigative aid, not an authority</h2>
-            <p className="t-secondary">Open each source and judge for yourself. Every source shown was retrieved by FAKT; citations we could not find were dropped.</p>
+            <p className="t-secondary">AI reads the claims and says which way each source points. Code then weighs each source by who published it, how recent it is and whether it is independent. Citations we could not find were dropped.</p>
+            <Link className="link link-action" href="/method">How we weigh evidence</Link>
             {view.tokens !== undefined ? <p className="t-small">Dev mode: {view.tokens} tokens used for this check.</p> : null}
           </section>
 
