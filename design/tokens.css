@@ -45,6 +45,14 @@
   --chip-neutral: #dfe4ea;
   --chip-neutral-text: #0f1b2d;
   --chip-info: #1d5fd1;
+
+  /* Source tiers on the evidence scale (fills only, always paired with a word) */
+  --tier-official: #15803d;
+  --tier-electoral: #5aa874;
+  --tier-news: #1d5fd1;
+  --tier-outlet: #8a94a6;
+  --tier-other: #bcc3cd;
+  --tier-social: #e0a12e;
   /* Type families */
   --font-body: "Inter", system-ui, sans-serif;
   --font-title: "Space Grotesk", system-ui, sans-serif;

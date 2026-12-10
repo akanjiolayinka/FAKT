@@ -23,6 +23,7 @@ A bare page reads as untrustworthy. The landing page now shows the product at wo
 - Titles: Space Grotesk 600. Body: Inter 400. Section kickers are small uppercase green text with wide tracking.
 - Assessment labels are solid chips (green, red, amber, grey, blue) with a glyph and an uppercase word. Amber and grey chips use navy text. This replaces the earlier plain-text label rule.
 - One .band (navy) section per page for the key explainer, as in the deck.
+- Dashboard: quiet chrome, one moment. The evidence scale in "Latest check" (each source a block as long as its weight, tier fill, dashed Moderate/Strong marks) is the only rich colour. Weights are shown as mono ledger figures to two decimals, and nowhere else.
 - App screens: a kicker, a title, then panels. The dashboard (/history) shows summary tiles and the recent checks as cards.
 
 ## Rules (binding)
