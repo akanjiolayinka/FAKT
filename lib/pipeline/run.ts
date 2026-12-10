@@ -14,6 +14,8 @@ import { canonicalUrl } from "./rank.ts";
 import { retrieveEvidence } from "./retrieve.ts";
 import { compareEvidence } from "./compare.ts";
 import { inconclusiveReport } from "./verify.ts";
+import { applyWeights } from "./weigh.ts";
+import { findSignals } from "./signals.ts";
 
 export type Deps = {
   llm: LlmProvider;
@@ -39,7 +41,9 @@ export async function createInvestigation(
   deps: Deps,
 ): Promise<{ id: string; cached: boolean; deleteToken: string }> {
   const sha256 = fingerprint(input);
-  const hit = await deps.store.findByHash(sha256, { demo: deps.demo });
+  const found = await deps.store.findByHash(sha256, { demo: deps.demo });
+  // Reports made before evidence weighing existed are not reused, so every answer carries weights.
+  const hit = found?.report?.strength ? found : undefined;
   const id = newId();
   const deleteToken = newId();
   const deleteTokenHash = hashDeleteToken(deleteToken);
@@ -72,9 +76,18 @@ export async function createInvestigation(
   return { id, cached: false, deleteToken };
 }
 
+/**
+ * Saves progress only while the record still exists, so a report the person deleted
+ * mid-check is not written back by the background run.
+ */
+async function save(deps: Deps, inv: Investigation) {
+  if (!(await deps.store.get(inv.id))) return;
+  await deps.store.put(inv);
+}
+
 async function setStep(deps: Deps, inv: Investigation, step: Step) {
   inv.step = step;
-  await deps.store.put(inv);
+  await save(deps, inv);
 }
 
 export async function runInvestigation(id: string, deps: Deps): Promise<void> {
@@ -96,7 +109,7 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
     inv.error = message;
     inv.tokens = usage.tokens;
     logEvent("warn", { event: "investigation_failed", id, step: inv.step, ms: performance.now() - t0, tokens: usage.tokens, code });
-    await deps.store.put(inv);
+    await save(deps, inv);
   };
   try {
     if (!deps.cap.allowed()) return fail("FAKT is very busy right now. Please try again later.", "spend_cap");
@@ -120,11 +133,11 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
       const reason = extracted.parseFailed
         ? "The analysis did not return a usable answer."
         : "We did not find a factual claim we could check in this.";
-      inv.report = { ...inconclusiveReport(reason, []), demo: deps.demo };
+      inv.report = { ...inconclusiveReport(reason, []), strength: "none", signals: inv.input.kind === "text" ? findSignals(text) : [], demo: deps.demo };
       inv.status = "done";
       inv.step = "done";
       inv.tokens = usage.tokens;
-      await deps.store.put(inv);
+      await save(deps, inv);
       logEvent("info", { event: "investigation_done", id, ms: performance.now() - t0, tokens: usage.tokens, count: 0, demo: deps.demo });
       return;
     }
@@ -134,6 +147,7 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
       perClaim: deps.cfg.maxSourcesPerClaim,
       excerptChars: deps.cfg.excerptChars,
       investigationId: id,
+      demo: deps.demo,
     });
 
     await setStep(deps, inv, "comparing");
@@ -143,11 +157,17 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
       searchFailed,
     });
     chargeNewTokens();
-    inv.report = { ...report, demo: deps.demo };
+    // Code, not the model, decides how much each source counts and whether the label holds.
+    const weighed = applyWeights(report, new Map(retrieved.map((r) => [r.url, r.authority])));
+    const signals = inv.input.kind === "text" ? findSignals(text) : [];
+    if (searchFailed && retrieved.length > 0) {
+      weighed.explanation = `Our source search could not be reached right now, so only curated reference facts were checked. ${weighed.explanation}`;
+    }
+    inv.report = { ...weighed, signals, demo: deps.demo };
     inv.status = "done";
     inv.step = "done";
     inv.tokens = usage.tokens;
-    await deps.store.put(inv);
+    await save(deps, inv);
     logEvent("info", {
       event: "investigation_done",
       id,

@@ -23,6 +23,8 @@ const SOCIAL_AND_BLOG_DOMAINS = [
   "wixsite.com",
   "weebly.com",
   "sites.google.com",
+  "social.demo.example",
+  "blog.demo.example",
 ];
 
 const ELECTORAL_AND_FACTCHECK_DOMAINS = [

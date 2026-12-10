@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rm, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { Investigation, Label } from "./types.ts";
+import type { Investigation, Label, Strength, Tier } from "./types.ts";
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 export const STALE_RUNNING_MS = 3 * 60 * 1000;
@@ -26,22 +26,63 @@ export function verifyDeleteToken(inv: Investigation, token: string | null | und
 export type FindByHashOptions = { demo?: boolean };
 
 /** Counts only. Never includes submitted text, hashes or ids. */
-export type StoreSummary = { total: number; byLabel: Record<Label, number>; last24h: number };
+export type StoreSummary = {
+  total: number;
+  byLabel: Record<Label, number>;
+  byStrength: Record<Strength, number>;
+  byTier: Record<Tier, number>;
+  /** Reports where the weighing rules changed the label the model proposed. */
+  adjusted: number;
+  references: number;
+  last24h: number;
+  /** Checks per day, oldest first, ending today (UTC). */
+  perDay: number[];
+  lastAt?: string;
+};
 
-type LabelRecord = { label: Label; createdAt: string };
+type LabelRecord = { label: Label; createdAt: string; strength?: Strength; tiers?: Tier[]; adjusted?: boolean; references?: number };
+
+function recordOf(inv: Investigation): LabelRecord | undefined {
+  if (inv.status !== "done" || !inv.report) return undefined;
+  const ev = inv.report.perClaim.flatMap((p) => p.evidence);
+  return {
+    label: inv.report.label,
+    createdAt: inv.createdAt,
+    strength: inv.report.strength,
+    tiers: ev.map((e) => e.tier).filter((t): t is Tier => Boolean(t)),
+    adjusted: inv.report.perClaim.some((p) => p.weighing?.adjusted),
+    references: ev.filter((e) => e.reference).length,
+  };
+}
+
+const DAYS = 7;
 
 function summarize(records: Iterable<LabelRecord>, now: number): StoreSummary {
   const byLabel: Record<Label, number> = { supported: 0, contradicted: 0, misleading: 0, inconclusive: 0, review: 0 };
+  const byStrength: Record<Strength, number> = { strong: 0, moderate: 0, limited: 0, none: 0 };
+  const byTier: Record<Tier, number> = { official: 0, electoral: 0, news: 0, outlet: 0, other: 0, social: 0 };
+  const perDay = new Array<number>(DAYS).fill(0);
+  const today = Math.floor(now / 86_400_000);
   let total = 0;
   let last24h = 0;
+  let adjusted = 0;
+  let references = 0;
+  let lastAt: string | undefined;
   for (const r of records) {
     total++;
     byLabel[r.label]++;
-    if (now - new Date(r.createdAt).getTime() < 86_400_000) last24h++;
+    if (r.strength) byStrength[r.strength]++;
+    for (const t of r.tiers ?? []) byTier[t]++;
+    if (r.adjusted) adjusted++;
+    references += r.references ?? 0;
+    const t = new Date(r.createdAt).getTime();
+    if (now - t < 86_400_000) last24h++;
+    const ago = today - Math.floor(t / 86_400_000);
+    if (ago >= 0 && ago < DAYS) perDay[DAYS - 1 - ago]++;
+    if (!lastAt || r.createdAt > lastAt) lastAt = r.createdAt;
   }
-  return { total, byLabel, last24h };
+  return { total, byLabel, byStrength, byTier, adjusted, references, last24h, perDay, lastAt };
 }
-
 export interface Store {
   get(id: string): Promise<Investigation | undefined>;
   put(inv: Investigation): Promise<void>;
@@ -118,7 +159,8 @@ export class MemoryStore implements Store {
     const t = this.now();
     const recs: LabelRecord[] = [];
     for (const inv of this.items.values()) {
-      if (inv.status === "done" && inv.report && !isExpired(inv, this.retentionDays, t)) recs.push({ label: inv.report.label, createdAt: inv.createdAt });
+      const rec = isExpired(inv, this.retentionDays, t) ? undefined : recordOf(inv);
+      if (rec) recs.push(rec);
     }
     return summarize(recs, t);
   }
@@ -144,7 +186,8 @@ export class FileStore extends MemoryStore {
 
   private indexRecord(inv: Investigation) {
     if (inv.status !== "done") return;
-    if (inv.report) this.labels.set(inv.id, { label: inv.report.label, createdAt: inv.createdAt });
+    const rec = recordOf(inv);
+    if (rec) this.labels.set(inv.id, rec);
     const demo = Boolean(inv.report?.demo ?? inv.demo ?? false);
     this.hashIndex.set(this.indexKey(inv.sha256, demo), inv.id);
   }

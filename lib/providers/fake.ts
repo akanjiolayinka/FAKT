@@ -70,7 +70,32 @@ export const FIXTURES: Fixture[] = [
       },
     ],
   },
-];
+  {
+    key: /results?.*(whatsapp|telegram|announced (on|via|through))|(whatsapp|telegram).*results?/i,
+    claim: "Official results will be announced on WhatsApp.",
+    query: "election results announced on WhatsApp",
+    label: "supported",
+    summary: "Several posts repeat that results will come through WhatsApp.",
+    explanation:
+      "We found posts that say results will be sent on WhatsApp. None of them comes from the election authority or an established newsroom.",
+    gaps: ["We found no official notice about how results will be announced."],
+    hits: [
+      {
+        title: "Results coming on WhatsApp, says page",
+        url: "https://social.demo.example/posts/results-whatsapp",
+        snippet: "Results will be announced on WhatsApp this year, join the group to get them first.",
+        date: "2026-06-02",
+        stance: "supports",
+      },
+      {
+        title: "Blog: how results will be shared",
+        url: "https://blog.demo.example/2026/results-on-whatsapp",
+        snippet: "Our sources say results will be announced through WhatsApp broadcast lists.",
+        date: "2026-06-03",
+        stance: "supports",
+      },
+    ],
+  },];
 
 const FALLBACK: Fixture = {
   key: /.*/,
@@ -116,15 +141,19 @@ export class FakeLlm implements LlmProvider {
     // TASK:COMPARE: echo the stance from the fixture matching the claim text.
     const data = between(req.user, "<data>", "</data>");
     const f = pick(data);
-    const refs = [...data.matchAll(/\[(e\d+)\] /g)].map((m) => m[1]);
+    const refs = [...data.matchAll(/\[(e\d+)\] [^:\n]*: ([^\n]*)/g)].map((m) => ({ r: m[1], excerpt: m[2] }));
     const claimId = (data.match(/\{(c\d+)\}/) ?? [])[1] ?? "c1";
-    const stances = f.hits.map((h) => h.stance);
+    // Match each retrieved row back to its fixture by excerpt text. Rows from the reference
+    // registry follow the fixture's verdict, the way a model would read an official statement.
+    const fallbackStance = f.label === "supported" ? "supports" : f.label === "contradicted" ? "contradicts" : "context";
+    const stanceOf = (excerpt: string) =>
+      f.hits.find((h) => h.snippet.includes(excerpt.slice(0, 40)) || excerpt.includes(h.snippet.slice(0, 40)))?.stance ?? fallbackStance;
     return {
       text: JSON.stringify({
         o: f.label,
         s: f.summary,
         x: f.explanation,
-        c: [{ i: claimId, l: f.label, n: f.summary, e: refs.map((r, idx) => ({ r, st: stances[idx] ?? "context" })) }],
+        c: [{ i: claimId, l: f.label, n: f.summary, e: refs.map(({ r, excerpt }) => ({ r, st: stanceOf(excerpt) })) }],
         g: f.gaps,
       }),
       tokens,

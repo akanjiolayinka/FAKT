@@ -10,6 +10,19 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+
 
 export class BadModelOutput extends Error {}
 
+/** The overall label can never claim more than the per-claim labels support. */
+export function combineOverall(proposed: Label, labels: Label[], totalEvidence: number): Label {
+  let overall = proposed;
+  if (overall === "supported" && !labels.includes("supported")) overall = "inconclusive";
+  if (overall === "contradicted" && !labels.includes("contradicted")) overall = "inconclusive";
+  if ((overall === "misleading" || overall === "review") && totalEvidence === 0) overall = "inconclusive";
+  if (labels.includes("supported") && labels.includes("contradicted")) overall = "misleading";
+  if (overall === "supported" && labels.includes("misleading")) overall = "misleading";
+  if (overall === "contradicted" && labels.includes("misleading") && !labels.includes("contradicted")) overall = "misleading";
+  if (overall === "inconclusive" && labels.includes("misleading") && proposed !== "inconclusive") overall = "misleading";
+  return overall;
+}
+
 export function inconclusiveReport(reason: string, claims: Claim[], now = new Date()): Report {
   return {
     label: "inconclusive",
@@ -61,6 +74,7 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
           date: r.date,
           excerpt: r.excerpt,
           stance: isStance(e.st) ? e.st : "context",
+          ...(r.reference ? { reference: true } : {}),
         });
       }
     }
@@ -79,15 +93,8 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
   }
 
   const originalOverall: Label = isLabel(obj.o) ? obj.o : "inconclusive";
-  let overall: Label = originalOverall;
-  const labels = perClaim.map((p) => p.label);
   const totalVerifiedEvidence = perClaim.reduce((n, p) => n + p.evidence.length, 0);
-
-  if (overall === "supported" && !labels.includes("supported")) overall = "inconclusive";
-  if (overall === "contradicted" && !labels.includes("contradicted")) overall = "inconclusive";
-  if ((overall === "misleading" || overall === "review") && totalVerifiedEvidence === 0) overall = "inconclusive";
-  if (labels.includes("supported") && labels.includes("contradicted")) overall = "misleading";
-  if (overall === "supported" && labels.includes("misleading")) overall = "misleading";
+  const overall = combineOverall(originalOverall, perClaim.map((p) => p.label), totalVerifiedEvidence);
 
   let summary = str(obj.s, 200);
   let explanation = str(obj.x, 700);

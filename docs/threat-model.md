@@ -22,6 +22,7 @@ One page. Keep it current when something changes.
 |---|---|---|---|
 | SSRF through submitted URLs | Public http(s) only, DNS resolved and checked, connection pinned to the checked IP, redirects re-checked, size and time caps, no credentials in URLs | `lib/security/ssrf.ts` | `tests/ssrf.test.ts` |
 | Prompt injection from pages or messages | Content is wrapped in `<data>` and declared untrusted, closing tags stripped, structured JSON output only, the model cannot call tools | `lib/pipeline/prompts.ts` | `tests/pipeline.test.ts` |
+| A page or a flood of posts steers the verdict | Code weighs sources by domain tier, recency and independence; social posts count 0.10 and pages from one site count once; labels the evidence cannot carry are downgraded | `lib/pipeline/weigh.ts` | `tests/weigh.test.ts` |
 | Invented citations | Evidence rows are rebuilt from retrieved items; unknown references are dropped; labels need matching evidence | `lib/pipeline/verify.ts` | `tests/pipeline.test.ts` |
 | XSS | All text rendered as text, no raw HTML, CSP with nonce and no inline script or style in production | `proxy.ts`, `lib/security/headers.ts` | `tests/headers.test.ts` |
 | Third-party code | No outside origins, self-hosted fonts, three runtime dependencies, exact versions, install scripts off | `bunfig.toml`, `package.json` | CSP test |

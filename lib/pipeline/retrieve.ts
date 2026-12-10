@@ -2,15 +2,19 @@ import type { Claim, Evidence } from "../types.ts";
 import type { SearchProvider } from "../providers/search.ts";
 import { logEvent, safeErrorCode } from "../log.ts";
 import { authorityScore, canonicalUrl, hostOf, pickExcerpt, terms } from "./rank.ts";
+import { matchReferences, REFERENCE_FACTS, type ReferenceFact } from "../facts/registry.ts";
 
 export type Retrieved = Evidence & { ref: string; authority: number };
 export type RetrieveResult = { items: Retrieved[]; searchFailed: boolean };
 
-/** Searches for each claim, ranks by authority then search order, and keeps a short excerpt per source. */
+/**
+ * Searches for each claim, ranks by authority then search order, and keeps a short excerpt per source.
+ * Curated reference facts that match the claim are added as top-tier sources (no AI involved).
+ */
 export async function retrieveEvidence(
   search: SearchProvider,
   claims: Claim[],
-  opts: { perClaim: number; excerptChars: number; investigationId?: string },
+  opts: { perClaim: number; excerptChars: number; investigationId?: string; demo?: boolean; references?: ReferenceFact[] },
 ): Promise<RetrieveResult> {
   const out: Retrieved[] = [];
   let n = 0;
@@ -51,6 +55,22 @@ export async function retrieveEvidence(
         excerpt,
         stance: "context",
         authority: a,
+      });
+    }
+    for (const f of matchReferences(claim.text, opts.demo ?? false, opts.references ?? REFERENCE_FACTS)) {
+      if (seen.has(canonicalUrl(f.url))) continue;
+      seen.add(canonicalUrl(f.url));
+      n += 1;
+      out.push({
+        ref: `e${n}`,
+        claimId: claim.id,
+        source: f.issuer,
+        url: f.url,
+        date: f.reviewed,
+        excerpt: f.statement.slice(0, opts.excerptChars),
+        stance: "context",
+        authority: 5,
+        reference: true,
       });
     }
   }

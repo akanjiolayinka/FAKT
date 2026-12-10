@@ -328,7 +328,7 @@ Investigations return an ID immediately, and the page shows plain progress steps
 -   [ ] Video frame and audio analysis
 -   [ ] Human review workflow
 -   [ ] Analytics
--   [ ] Source authority registry
+-   [x] Source weighting and reference facts (`/method`)
 
 ------------------------------------------------------------------------
 

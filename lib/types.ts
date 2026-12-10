@@ -13,6 +13,24 @@ export const LABELS: Record<Label, string> = {
 
 export type Claim = { id: string; text: string; query: string };
 
+/** Source tiers, from most to least authoritative. Decided by code from the domain, never by the model. */
+export type Tier = "official" | "electoral" | "news" | "outlet" | "other" | "social";
+/** How much the verified evidence backs the label. Never "certain": FAKT does not guarantee a result. */
+export type Strength = "strong" | "moderate" | "limited" | "none";
+
+export type Weighing = {
+  support: number;
+  contradict: number;
+  context: number;
+  independent: number;
+  topTier?: Tier;
+  strength: Strength;
+  /** Set when the rules changed the label the model proposed. */
+  adjusted?: { from: Label; reason: string };
+};
+
+export type Signal = { id: string; text: string };
+
 export type Evidence = {
   claimId: string;
   source: string;
@@ -20,9 +38,13 @@ export type Evidence = {
   date?: string;
   excerpt: string;
   stance: Stance;
+  tier?: Tier;
+  weight?: number;
+  /** Came from the curated reference registry rather than web search. */
+  reference?: boolean;
 };
 
-export type ClaimResult = { claimId: string; label: Label; note: string; evidence: Evidence[] };
+export type ClaimResult = { claimId: string; label: Label; note: string; evidence: Evidence[]; weighing?: Weighing };
 
 export type Report = {
   label: Label;
@@ -32,6 +54,8 @@ export type Report = {
   gaps: string[];
   checkedAt: string;
   demo?: boolean;
+  strength?: Strength;
+  signals?: Signal[];
 };
 
 export type Media = { type: "jpeg" | "png" | "webp"; sha256: string; cleanedSha256: string; removed: string[] };
