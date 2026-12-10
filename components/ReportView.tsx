@@ -180,7 +180,8 @@ export function ReportView({ id }: { id: string }) {
 
   if (!view) {
     return wrap(
-      <div className="stack-lg reading" aria-busy="true">
+      <div className="panel reading running" aria-busy="true">
+        <p className="kicker"><span className="pulse" aria-hidden="true" /> Working</p>
         <h1 className="t-title">Loading your report</h1>
       </div>
     );
@@ -202,7 +203,8 @@ export function ReportView({ id }: { id: string }) {
   if (view.status === "running") {
     const activeIndex = STEPS.findIndex((s) => s.key === view.step);
     return wrap(
-      <div className="stack-lg reading">
+      <div className="panel reading running">
+        <p className="kicker"><span className="pulse" aria-hidden="true" /> Checking now</p>
         <h1 className="t-title">Checking your message</h1>
         <p className="t-secondary">This usually takes less than a minute. You can leave this page open.</p>
         <ol className="progress" aria-live="polite" aria-label="Progress">
@@ -236,14 +238,37 @@ export function ReportView({ id }: { id: string }) {
   const claimText = new Map(view.claims.map((c) => [c.id, c.text]));
   const checkedOn = formatDate(r.checkedAt);
 
+  const allEvidence = r.perClaim.flatMap((pc) => pc.evidence);
+  const nSupport = allEvidence.filter((e) => e.stance === "supports").length;
+  const nContra = allEvidence.filter((e) => e.stance === "contradicts").length;
+
   return wrap(
-    <article className="stack-lg reading">
-      <header className="stack">
+    <article className="stack-lg">
+      <header className="panel report-head" data-label={r.label}>
+        <div className="row-between">
+          <p className="kicker">Assessment</p>
+          <p className="t-small">Checked <time dateTime={r.checkedAt}>{checkedOn}</time></p>
+        </div>
         <p className="verdict" data-label={r.label}>
-          <LabelGlyph label={r.label} />
+          <LabelGlyph label={r.label} size={20} />
           <span>{LABELS[r.label]}</span>
         </p>
-        <h1 className="t-title">{r.summary}</h1>
+        <h1 className="t-title reading">{r.summary}</h1>
+        <section className="stack reading" aria-labelledby="why">
+          <h2 id="why" className="t-card-title">Why</h2>
+          <p>{r.explanation}</p>
+        </section>
+        <ul className="report-stats" aria-label="What this report is based on">
+          <li><span className="tile-num">{r.perClaim.length}</span><span className="t-small">{r.perClaim.length === 1 ? "claim checked" : "claims checked"}</span></li>
+          <li><span className="tile-num">{allEvidence.length}</span><span className="t-small">verified sources</span></li>
+          <li data-stance="supports"><span className="tile-num">{nSupport}</span><span className="t-small">support it</span></li>
+          <li data-stance="contradicts"><span className="tile-num">{nContra}</span><span className="t-small">contradict it</span></li>
+        </ul>
+        <div className="row" role="group" aria-label="Report actions">
+          <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
+          <Link className="btn btn-secondary" href="/check">Check another</Link>
+        </div>
+        <p className="t-small" role="status" aria-live="polite">{notice}</p>
       </header>
 
       {r.demo ? (
@@ -253,84 +278,91 @@ export function ReportView({ id }: { id: string }) {
         </div>
       ) : null}
 
-      <section className="stack" aria-labelledby="why">
-        <h2 id="why" className="t-heading">Why</h2>
-        <p>{r.explanation}</p>
-      </section>
+      <div className="dash-grid">
+        <div className="stack-lg">
+          <section className="stack" aria-labelledby="evidence">
+            <h2 id="evidence" className="t-heading">Evidence</h2>
+            {r.perClaim.map((pc, i) => (
+              <div className="card claim-card" data-label={pc.label} key={pc.claimId}>
+                <p className="t-small">Claim {i + 1}</p>
+                <h3 className="t-card-title">{claimText.get(pc.claimId) ?? "Claim"}</h3>
+                <p className="verdict verdict-sm" data-label={pc.label}>
+                  <LabelGlyph label={pc.label} size={16} />
+                  <span>{LABELS[pc.label]}</span>
+                </p>
+                <p className="t-secondary">{pc.note}</p>
+                {pc.evidence.length === 0 ? (
+                  <p className="t-small">No verified sources for this claim.</p>
+                ) : (
+                  <ul className="list-divided">
+                    {pc.evidence.map((e) => (
+                      <li key={e.url} className="evidence">
+                        <p className="evidence-head">
+                          <span className="stance" data-stance={e.stance}><StanceGlyph stance={e.stance} /> {STANCE_WORD[e.stance]}</span>
+                          <span>{e.source}</span>
+                          {e.date ? <time dateTime={e.date}>{formatDate(e.date)}</time> : null}
+                        </p>
+                        <blockquote className="excerpt">{e.excerpt}</blockquote>
+                        <a className="link link-action" href={e.url} target="_blank" rel="noopener noreferrer">
+                          Open source<span className="sr-only">: {e.source} (opens in a new tab)</span> <IconExternal />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </section>
 
-      <section className="stack" aria-labelledby="evidence">
-        <h2 id="evidence" className="t-heading">Evidence</h2>
-        {r.perClaim.map((pc) => (
-          <div className="card" key={pc.claimId}>
-            <h3 className="t-card-title">{claimText.get(pc.claimId) ?? "Claim"}</h3>
-            <p className="verdict verdict-sm" data-label={pc.label}>
-              <LabelGlyph label={pc.label} size={20} />
-              <span>{LABELS[pc.label]}</span>
-            </p>
-            <p className="t-secondary">{pc.note}</p>
-            {pc.evidence.length === 0 ? (
-              <p className="t-small">No verified sources for this claim.</p>
+          <section className="panel" aria-labelledby="limits">
+            <h2 id="limits" className="t-heading">What we could not check</h2>
+            {r.gaps.length ? (
+              <ul className="checklist">{r.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
             ) : (
-              <ul className="list-divided">
-                {pc.evidence.map((e) => (
-                  <li key={e.url} className="evidence">
-                    <p className="evidence-head">
-                      <span className="stance" data-stance={e.stance}><StanceGlyph stance={e.stance} /> {STANCE_WORD[e.stance]}</span>
-                      <span>{e.source}</span>
-                      {e.date ? <time dateTime={e.date}>{formatDate(e.date)}</time> : null}
-                    </p>
-                    <blockquote className="excerpt">{e.excerpt}</blockquote>
-                    <a className="link link-action" href={e.url} target="_blank" rel="noopener noreferrer">
-                      Open source<span className="sr-only">: {e.source} (opens in a new tab)</span> <IconExternal />
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <p className="t-secondary">Nothing was flagged, but sources can be incomplete or out of date.</p>
             )}
-          </div>
-        ))}
-      </section>
-
-      <section className="stack" aria-labelledby="limits">
-        <h2 id="limits" className="t-heading">What we could not check</h2>
-        {r.gaps.length ? (
-          <ul className="stack">{r.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
-        ) : (
-          <p className="t-secondary">Nothing was flagged, but sources can be incomplete or out of date.</p>
-        )}
-        {view.input.truncated ? <p className="t-secondary">Your message was long, so we checked the first part only.</p> : null}
-      </section>
-
-      <section className="stack" aria-labelledby="meta">
-        <h2 id="meta" className="t-heading">About this result</h2>
-        <p className="t-secondary">Automated result. Checked on <time dateTime={r.checkedAt}>{checkedOn}</time>. FAKT is an investigative aid, not an authority.</p>
-        {view.tokens !== undefined ? <p className="t-small">Dev mode: {view.tokens} tokens used for this check.</p> : null}
-        <div className="stack">
-          <p className="t-small">Fingerprint of what you sent (SHA-256)</p>
-          <p className="t-mono">{view.sha256}</p>
-          <div><button type="button" className="btn btn-secondary" onClick={copyHash}>Copy fingerprint</button></div>
+            {view.input.truncated ? <p className="t-secondary">Your message was long, so we checked the first part only.</p> : null}
+          </section>
         </div>
-        {view.input.media ? (
-          <div className="stack">
-            <p className="t-small">Attached image (SHA-256, as received)</p>
-            <p className="t-mono">{view.input.media.sha256}</p>
-            <p className="t-secondary">
-              {view.input.media.removed.length
-                ? `Hidden data removed: ${view.input.media.removed.join(", ").toLowerCase()}.`
-                : "No hidden data was found."}{" "}
-              The image was not stored. FAKT checked the words you pasted, not the picture, and makes no claim about whether the image is genuine.
-            </p>
-            <div><Link className="btn btn-secondary" href={`/verify?report=${encodeURIComponent(id)}`}>Verify a file against this report</Link></div>
-          </div>
-        ) : null}
-      </section>
 
-      <div className="row" role="group" aria-label="Report actions">
-        <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
-        <Link className="btn btn-secondary" href="/check">Check another</Link>
-        {deleteToken ? <button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button> : null}
+        <aside className="stack" aria-label="About this result">
+          <section className="panel" aria-labelledby="sent">
+            <h2 id="sent" className="t-card-title">What you sent</h2>
+            <p className="sent-text">{view.input.kind === "url" ? view.input.url : view.input.text}</p>
+          </section>
+
+          <section className="panel" aria-labelledby="meta">
+            <h2 id="meta" className="t-card-title">Integrity</h2>
+            <div className="stack">
+              <p className="t-small">Fingerprint of what you sent (SHA-256)</p>
+              <p className="t-mono">{view.sha256}</p>
+              <div><button type="button" className="btn btn-secondary" onClick={copyHash}>Copy fingerprint</button></div>
+            </div>
+            {view.input.media ? (
+              <div className="stack">
+                <p className="t-small">Attached image (SHA-256, as received)</p>
+                <p className="t-mono">{view.input.media.sha256}</p>
+                <p className="t-secondary">
+                  {view.input.media.removed.length
+                    ? `Hidden data removed: ${view.input.media.removed.join(", ").toLowerCase()}.`
+                    : "No hidden data was found."}{" "}
+                  The image was not stored. FAKT checked the words you pasted, not the picture, and makes no claim about whether the image is genuine.
+                </p>
+                <div><Link className="btn btn-secondary" href={`/verify?report=${encodeURIComponent(id)}`}>Verify a file against this report</Link></div>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="band band-card" aria-labelledby="about">
+            <p className="kicker">Automated result</p>
+            <h2 id="about" className="t-card-title">An investigative aid, not an authority</h2>
+            <p className="t-secondary">Open each source and judge for yourself. Every source shown was retrieved by FAKT; citations we could not find were dropped.</p>
+            {view.tokens !== undefined ? <p className="t-small">Dev mode: {view.tokens} tokens used for this check.</p> : null}
+          </section>
+
+          {deleteToken ? <div><button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button></div> : null}
+        </aside>
       </div>
-      <p className="t-small" role="status" aria-live="polite">{notice}</p>
 
       <dialog
         ref={dialogRef}

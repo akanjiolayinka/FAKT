@@ -15,6 +15,13 @@ const STEPS = [
   { title: "You read the evidence", body: "See what supports the claim, what contradicts it, and what is missing, with links and dates." },
 ];
 
+const CONTEXT = [
+  { big: "127", body: "claims were fact-checked across the 2023 elections by the Nigeria Fact-checkers\u2019 Coalition, a collaboration of 12 organisations, in a country with 93 million registered voters." },
+  { big: "Hours", body: "before polls opened, an audio recording of former Vice President Atiku Abubakar appearing to discuss rigging went viral. TheCable\u2019s fact-check found it was a deepfake." },
+  { big: "27m\u219236m", body: "was the rise in active social media users between the 2019 and 2023 elections, according to the Centre for Democracy and Development." },
+  { big: "WhatsApp", body: "was the most used digital tool of the election, and the EU Election Observation Mission documented information migrating rapidly between platforms." },
+];
+
 const OUTCOMES: { label: Label; claim: string; why: string }[] = [
   { label: "supported", claim: "Voter registration closes on 30 June at 5pm.", why: "An official notice gives the same deadline, and a second report repeats it." },
   { label: "contradicted", claim: "Polling day has been moved to Friday.", why: "The official calendar keeps the original date. No notice of a change exists." },
@@ -36,7 +43,7 @@ export default function Home() {
           <section className="page hero" aria-labelledby="hero-title">
             <div className="hero-grid">
               <div className="hero-copy">
-                <p className="eyebrow"><span className="pulse" aria-hidden="true" /> Built for election season</p>
+                <p className="eyebrow"><span className="pulse" aria-hidden="true" /> AI4Elections Hackathon 2026</p>
                 <h1 id="hero-title" className="t-hero">Check the claim.<br />See the evidence.</h1>
                 <p className="t-secondary">
                   FAKT reads a message or link about an election, finds public sources, and shows you what supports it,
@@ -64,7 +71,7 @@ export default function Home() {
                     <p className="excerpt">&ldquo;Polling day remains Saturday 12 September. There has been no change.&rdquo;</p>
                   </div>
                 </div>
-                <p className="demo-foot">An illustration with made-up sources. Real reports link to the pages we actually read.</p>
+                <p className="demo-foot">Illustrative report, not a real case. Made-up sources. Real reports link to the pages we actually read.</p>
               </aside>
             </div>
           </section>
@@ -82,23 +89,56 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="how" className="page section" aria-labelledby="how-title">
-          <div className="section-head"><h2 id="how-title" className="t-title">How it works</h2></div>
-          <ol className="steps">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="step-card">
-                <span className="step-num" aria-hidden="true">{i + 1}</span>
-                <h3 className="t-card-title">{s.title}</h3>
-                <p className="t-secondary">{s.body}</p>
-              </li>
-            ))}
-          </ol>
+        <section id="how" className="band" aria-labelledby="how-title">
+          <div className="page section">
+            <div className="stack-lg">
+              <div className="section-head">
+                <p className="kicker">How it works</p>
+                <h2 id="how-title" className="t-title">Three steps from a suspicious message to checkable evidence.</h2>
+              </div>
+              <ol className="band-steps">
+                {STEPS.map((s, i) => (
+                  <li key={s.title} className="band-step">
+                    <span className="band-num t-card-title">{String(i + 1).padStart(2, "0")}</span>
+                    <h3 className="t-heading">{s.title}</h3>
+                    <p className="t-secondary">{s.body}</p>
+                  </li>
+                ))}
+              </ol>
+              <ul className="tags" aria-label="Safeguards">
+                <li className="tag">Sources must be retrieved</li>
+                <li className="tag">Citations verified</li>
+                <li className="tag">SHA-256 fingerprint</li>
+                <li className="tag">Metadata removed</li>
+                <li className="tag">Never says &ldquo;fake&rdquo; from one signal</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className="page section" aria-labelledby="ng-title">
+          <div className="stack-lg">
+            <div className="section-head">
+              <p className="kicker">Why this matters</p>
+              <h2 id="ng-title" className="t-title">Nigeria has already seen the consequences.</h2>
+            </div>
+            <ul className="outcomes outcomes-4">
+              {CONTEXT.map((c) => (
+                <li key={c.big} className="card">
+                  <p className="fact-num">{c.big}</p>
+                  <p className="t-secondary">{c.body}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="t-small">Sources: Nigeria Fact-checkers&rsquo; Coalition / Dubawa, 2023. TheCable Fact Check, 24 February 2023. Centre for Democracy and Development, Online Operations, 2023. EU Election Observation Mission Nigeria 2023 Final Report.</p>
+          </div>
         </section>
 
         <section className="page section" aria-labelledby="out-title">
           <div className="stack-lg">
             <div className="section-head">
-              <h2 id="out-title" className="t-title">Honest answers, including &ldquo;we don&rsquo;t know&rdquo;</h2>
+              <p className="kicker">The result</p>
+              <h2 id="out-title" className="t-title">Every assessment has evidence behind it.</h2>
               <p className="t-secondary reading">Three examples of what a result looks like. &ldquo;Inconclusive&rdquo; is a real answer, not a failure.</p>
             </div>
             <ul className="outcomes">
@@ -115,7 +155,7 @@ export default function Home() {
 
         <section className="page section" aria-labelledby="safe-title">
           <div className="stack-lg">
-            <div className="section-head"><h2 id="safe-title" className="t-title">Built to be safe to use</h2></div>
+            <div className="section-head"><p className="kicker">Security</p><h2 id="safe-title" className="t-title">Built to be safe to use</h2></div>
             <ul className="steps">
               {SAFE.map((s) => (
                 <li key={s.title} className="step-card">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Footer, Header } from "../../components/Chrome.tsx";
 import { CheckForm } from "../../components/CheckForm.tsx";
 import { getConfig } from "../../lib/config.ts";
@@ -10,17 +11,37 @@ export default function CheckPage() {
   return (
     <>
       <Header />
-      <main id="main" className="page reading section">
+      <main id="main" className="page section">
         <div className="stack-lg">
-          <div className="stack">
+          <div className="app-head">
+            <p className="kicker">Check a claim</p>
             <h1 className="t-title">What do you want to check?</h1>
-            <p className="t-secondary">Paste a message or a link. You will get an answer, the reasons, and the sources.</p>
+            <p className="t-secondary reading">Paste a message or a link. You will get an answer, the reasons, and the sources.</p>
           </div>
-          <CheckForm maxChars={maxChars} />
+          <div className="split">
+            <div className="panel"><CheckForm maxChars={maxChars} /></div>
+            <aside className="stack" aria-label="What happens next">
+              <div className="card">
+                <h2 className="t-card-title">What you will get</h2>
+                <ul className="checklist">
+                  <li>One plain answer, with the reasons.</li>
+                  <li>Sources with dates and short quotes you can open.</li>
+                  <li>What FAKT could not check.</li>
+                </ul>
+              </div>
+              <div className="card">
+                <h2 className="t-card-title">What we do with it</h2>
+                <p className="t-secondary">
+                  No account. Links are checked before we open them, images lose hidden location data, and you can delete a
+                  report at any time.
+                </p>
+                <Link className="link link-action" href="/security">How we protect you</Link>
+              </div>
+            </aside>
+          </div>
         </div>
       </main>
       <Footer />
     </>
   );
 }
-

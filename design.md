@@ -2,7 +2,7 @@
 
 Source of truth for how FAKT looks and reads. Every screen is composed from `design/tokens.css` and `design/kit.css`. A screen never invents a style. If something is missing, add it to the kit.
 
-Direction: calm, dark, photo-led and precise. Mobile first, in the manner of the Dice iOS app (full-bleed imagery, big readable titles, one bright action at the bottom, sheets that rise from below). The landing page follows the Photon layout: a large two-line headline, a short sentence, two buttons, then one large visual.
+Direction (updated to match the team deck): light, warm paper background, navy ink, one green, Space Grotesk titles, solid label chips, white cards with a hairline border, and one dark navy band per page. Earlier text below that says dark, no uppercase or no badges is superseded by this. Original direction: calm, dark, photo-led and precise. Mobile first, in the manner of the Dice iOS app (full-bleed imagery, big readable titles, one bright action at the bottom, sheets that rise from below). The landing page follows the Photon layout: a large two-line headline, a short sentence, two buttons, then one large visual.
 
 Trust is the feeling. The design says "you can check this yourself", so it is quiet, legible and never loud.
 
@@ -16,6 +16,14 @@ A bare page reads as untrustworthy. The landing page now shows the product at wo
 - Atmosphere is two soft radial glows (--glow-a, --glow-b) and one tinted surface (--surface-tint). No gradients on text, no blobs.
 - Ambient motion is one slow loop, stops under prefers-reduced-motion, and never hides content.
 - Rules 11 and 13 still apply. A real photograph replaces the example card if one is supplied.
+
+## Deck pattern (current, wins over older rules below)
+
+- Page --bg #f7f7f5, cards --surface white with a hairline and soft shadow, ink --text #0f1b2d. Light only; there is no dark mode.
+- Titles: Space Grotesk 600. Body: Inter 400. Section kickers are small uppercase green text with wide tracking.
+- Assessment labels are solid chips (green, red, amber, grey, blue) with a glyph and an uppercase word. Amber and grey chips use navy text. This replaces the earlier plain-text label rule.
+- One .band (navy) section per page for the key explainer, as in the deck.
+- App screens: a kicker, a title, then panels. The dashboard (/history) shows summary tiles and the recent checks as cards.
 
 ## Rules (binding)
 

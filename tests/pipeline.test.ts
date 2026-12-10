@@ -97,6 +97,7 @@ test("spend cap does not double-count tokens if store write fails", async () => 
       if (writes === 4) throw new Error("disk_full"); // fail final done write
       return inner.put(inv);
     },
+    summary: () => inner.summary(),
   };
   const d = deps({ store: flakyStore, cap });
   const { id } = await createInvestigation({ kind: "text", text: "Voter registration closes on 30 June at 5pm for everyone" }, d);

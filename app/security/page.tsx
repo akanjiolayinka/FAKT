@@ -29,6 +29,7 @@ export default async function SecurityPage() {
       <main id="main" className="page section">
         <div className="stack-lg reading">
           <div className="stack">
+            <p className="kicker">Security</p>
             <h1 className="t-title">How FAKT keeps you safe</h1>
             <p className="t-secondary">
               A tool for checking sensitive election claims should be safe to use. This is what we do, and you can verify
@@ -36,16 +37,16 @@ export default async function SecurityPage() {
             </p>
           </div>
 
-          <ul className="stack-lg">
+          <ul className="stack">
             {PRACTICES.map((p) => (
-              <li key={p.title} className="stack">
+              <li key={p.title} className="card">
                 <h2 className="t-heading">{p.title}</h2>
                 <p className="t-secondary">{p.body}</p>
               </li>
             ))}
           </ul>
 
-          <section className="stack" aria-labelledby="retention">
+          <section className="panel" aria-labelledby="retention">
             <h2 id="retention" className="t-heading">How long we keep things</h2>
             <p className="t-secondary">
               Reports and what you submitted are deleted automatically after {days} days, or sooner if you delete them. Your
@@ -53,7 +54,7 @@ export default async function SecurityPage() {
             </p>
           </section>
 
-          <section className="stack" aria-labelledby="headers">
+          <section className="panel" aria-labelledby="headers">
             <h2 id="headers" className="t-heading">What your browser received</h2>
             <p className="t-small">Content security policy for this page</p>
             <p className="t-mono">{csp}</p>

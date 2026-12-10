@@ -189,3 +189,34 @@ test("liveProviders reuses the LLM client for matching credentials", () => {
   expect(a.llm).toBe(b.llm);
   expect(a.search).toBe(b.search);
 });
+
+test("store summary counts labels only, survives restart, and forgets deleted reports", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "fakt-sum-"));
+  try {
+    const base = { createdAt: new Date().toISOString(), status: "done" as const, step: "done" as const, input: { kind: "text" as const, text: "x" }, claims: [], tokens: 0 };
+    const report = (label: "supported" | "contradicted") => ({ label, summary: "", explanation: "", perClaim: [], gaps: [], checkedAt: base.createdAt });
+    const s = new FileStore(dir, 7);
+    const a = { ...base, id: newId(), sha256: "a", report: report("supported") };
+    const b = { ...base, id: newId(), sha256: "b", report: report("contradicted") };
+    await s.put(a);
+    await s.put(b);
+    await s.put({ ...base, id: newId(), sha256: "c", status: "running" });
+    const sum = await s.summary();
+    expect(sum.total).toBe(2);
+    expect(sum.byLabel.supported).toBe(1);
+    expect(sum.byLabel.contradicted).toBe(1);
+    expect(sum.last24h).toBe(2);
+    expect(JSON.stringify(sum)).not.toContain(a.id);
+
+    const s2 = new FileStore(dir, 7);
+    expect((await s2.summary()).total).toBe(2);
+    await s2.delete(a.id);
+    expect((await s2.summary()).byLabel.supported).toBe(0);
+
+    const m = new MemoryStore(7);
+    await m.put(b);
+    expect((await m.summary()).byLabel.contradicted).toBe(1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

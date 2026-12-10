@@ -68,3 +68,7 @@ export function StanceGlyph({ stance }: { stance: Stance }) {
   if (stance === "contradicts") return <IconCross size={16} />;
   return <IconInfo size={16} />;
 }
+
+export const IconShield = ({ size = 24 }: P) => (
+  <svg {...base(size)}><path d="M12 3 5 6v5.5c0 4.2 2.8 7.6 7 9.5 4.2-1.9 7-5.3 7-9.5V6z" /><path d="m8.8 12 2.4 2.4 4-4.4" /></svg>
+);

@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rm, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { Investigation } from "./types.ts";
+import type { Investigation, Label } from "./types.ts";
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 export const STALE_RUNNING_MS = 3 * 60 * 1000;
@@ -25,11 +25,29 @@ export function verifyDeleteToken(inv: Investigation, token: string | null | und
 
 export type FindByHashOptions = { demo?: boolean };
 
+/** Counts only. Never includes submitted text, hashes or ids. */
+export type StoreSummary = { total: number; byLabel: Record<Label, number>; last24h: number };
+
+type LabelRecord = { label: Label; createdAt: string };
+
+function summarize(records: Iterable<LabelRecord>, now: number): StoreSummary {
+  const byLabel: Record<Label, number> = { supported: 0, contradicted: 0, misleading: 0, inconclusive: 0, review: 0 };
+  let total = 0;
+  let last24h = 0;
+  for (const r of records) {
+    total++;
+    byLabel[r.label]++;
+    if (now - new Date(r.createdAt).getTime() < 86_400_000) last24h++;
+  }
+  return { total, byLabel, last24h };
+}
+
 export interface Store {
   get(id: string): Promise<Investigation | undefined>;
   put(inv: Investigation): Promise<void>;
   delete(id: string): Promise<boolean>;
   findByHash(sha256: string, opts?: FindByHashOptions): Promise<Investigation | undefined>;
+  summary(): Promise<StoreSummary>;
 }
 
 function isExpired(inv: Investigation, retentionDays: number, now: number): boolean {
@@ -95,6 +113,15 @@ export class MemoryStore implements Store {
     }
     return undefined;
   }
+
+  async summary() {
+    const t = this.now();
+    const recs: LabelRecord[] = [];
+    for (const inv of this.items.values()) {
+      if (inv.status === "done" && inv.report && !isExpired(inv, this.retentionDays, t)) recs.push({ label: inv.report.label, createdAt: inv.createdAt });
+    }
+    return summarize(recs, t);
+  }
 }
 
 /**
@@ -105,6 +132,7 @@ export class FileStore extends MemoryStore {
   private ready = false;
   private lastSweep = 0;
   private hashIndex = new Map<string, string>(); // `${demo?1:0}:${sha256}` -> id
+  private labels = new Map<string, LabelRecord>(); // id -> label, for counts only
 
   constructor(private dir: string, retentionDays: number, now: () => number = Date.now) {
     super(retentionDays, now);
@@ -116,6 +144,7 @@ export class FileStore extends MemoryStore {
 
   private indexRecord(inv: Investigation) {
     if (inv.status !== "done") return;
+    if (inv.report) this.labels.set(inv.id, { label: inv.report.label, createdAt: inv.createdAt });
     const demo = Boolean(inv.report?.demo ?? inv.demo ?? false);
     this.hashIndex.set(this.indexKey(inv.sha256, demo), inv.id);
   }
@@ -133,6 +162,7 @@ export class FileStore extends MemoryStore {
         const s = await stat(file).catch(() => null);
         if (!s || !s.isFile()) continue;
         if (t - s.mtimeMs > this.retentionDays * 86_400_000) {
+          this.labels.delete(id);
           await rm(file, { force: true }).catch(() => {});
           continue;
         }
@@ -140,6 +170,7 @@ export class FileStore extends MemoryStore {
         try {
           const inv = JSON.parse(await readFile(file, "utf8")) as Investigation;
           if (isExpired(inv, this.retentionDays, t)) {
+            this.labels.delete(id);
             await rm(file, { force: true }).catch(() => {});
             continue;
           }
@@ -211,6 +242,7 @@ export class FileStore extends MemoryStore {
     if (!ID_PATTERN.test(id)) return false;
     const prev = this.items.get(id);
     const had = await super.delete(id);
+    this.labels.delete(id);
     if (prev) {
       for (const [k, v] of this.hashIndex.entries()) {
         if (v === id) this.hashIndex.delete(k);
@@ -237,6 +269,13 @@ export class FileStore extends MemoryStore {
       this.hashIndex.delete(k);
     }
     return undefined;
+  }
+
+  override async summary() {
+    await this.init();
+    const t = this.now();
+    const live = [...this.labels.values()].filter((r) => t - new Date(r.createdAt).getTime() <= this.retentionDays * 86_400_000);
+    return summarize(live, t);
   }
 }
 
