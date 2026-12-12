@@ -1,3 +1,4 @@
+import { officeProperties } from "./zip.ts";
 import type { ExternalStatus, FileType, Finding, FindingKind, FindingStrength, Provenance, ProvenanceVerdict } from "../types.ts";
 
 /**
@@ -78,6 +79,15 @@ function pdfInfo(s: string): string {
   return out.join("\n");
 }
 
+/** Only the creating application and custom properties. Author names and titles are left out on purpose, so a person called "Luma" is not read as a tool. */
+function officeInfo(props: string): string {
+  const out: string[] = [];
+  for (const m of props.matchAll(/<(?:Application|Generator)>([^<]{1,200})<\/(?:Application|Generator)>/g)) out.push(`Software: ${m[1]}`);
+  for (const m of props.matchAll(/<vt:lpwstr>([^<]{1,200})<\/vt:lpwstr>/g)) out.push(`Custom: ${m[1]}`);
+  for (const m of props.matchAll(/<property [^>]*name="([^"]{1,80})"/g)) out.push(`Custom: ${m[1]}`);
+  return out.join("\n");
+}
+
 const strengthRank: Record<FindingStrength, number> = { strong: 0, moderate: 1, info: 2 };
 
 export function computeVerdict(findings: Finding[]): ProvenanceVerdict {
@@ -87,15 +97,18 @@ export function computeVerdict(findings: Finding[]): ProvenanceVerdict {
 }
 
 export function scanProvenance(bytes: Uint8Array, type: FileType): Provenance {
-  const s = latin1(bytes);
+  const isOffice = type === "office";
+  const props = isOffice ? officeProperties(bytes) : "";
+  const s = isOffice ? props : latin1(bytes);
   const isPdf = type === "pdf";
+  const textOnly = isPdf || isOffice;
   const findings: Finding[] = [];
   const add = (f: Finding) => {
     if (findings.length < MAX_FINDINGS && !findings.some((x) => x.id === f.id)) findings.push(f);
   };
 
   const c2paAt = s.indexOf("c2pa");
-  const hasCredentials = (c2paAt >= 0 && s.includes("jumb")) || (type === "png" && s.includes("caBX"));
+  const hasCredentials = !isOffice && (c2paAt >= 0 && s.includes("jumb")) || (type === "png" && s.includes("caBX"));
   if (hasCredentials) {
     add({
       id: "c2pa",
@@ -112,9 +125,9 @@ export function scanProvenance(bytes: Uint8Array, type: FileType): Provenance {
 
   const xmp = xmpBlock(s);
   const credSlice = c2paAt >= 0 && hasCredentials ? s.slice(Math.max(0, c2paAt - 2_000), c2paAt + 100_000) : "";
-  const info = isPdf ? pdfInfo(s) : "";
-  const head = isPdf ? "" : s.slice(0, HEAD_TAIL_BYTES);
-  const tail = isPdf ? "" : s.slice(-HEAD_TAIL_BYTES);
+  const info = isPdf ? pdfInfo(s) : isOffice ? officeInfo(props) : "";
+  const head = textOnly ? "" : s.slice(0, HEAD_TAIL_BYTES);
+  const tail = textOnly ? "" : s.slice(-HEAD_TAIL_BYTES);
   // Plain text metadata only. Binary data would trigger short names by chance.
   const textual = [xmp, info].join("\n");
   const anywhere = [textual, credSlice, head, tail].join("\n");
@@ -130,7 +143,7 @@ export function scanProvenance(bytes: Uint8Array, type: FileType): Provenance {
     }
   }
 
-  if (!isPdf) {
+  if (!textOnly) {
     const settings = `${head}\n${tail}`;
     if (/Steps:\s*\d+,\s*Sampler:/.test(settings)) {
       add({ id: "settings-diffusion", kind: "settings", strength: "strong", text: "The file stores image-generation settings (steps and sampler), which AI image tools write." });

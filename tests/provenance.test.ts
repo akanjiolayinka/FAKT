@@ -276,3 +276,43 @@ test("the detector reports failure instead of guessing when Google rejects the r
     String(input).includes("oauth2") ? Response.json({ access_token: "t", expires_in: 3600 }) : new Response("no", { status: 403 })) as typeof fetch;
   await expect(new GoogleVerifyAi("p", account, 5000, fake).detect(new Uint8Array([1]), "image/png")).rejects.toThrow("verify_ai_http_403");
 });
+
+import { makeZip } from "./helpers-zip.ts";
+
+const CT = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>';
+const docx = (app: string, extra: Record<string, string> = {}) =>
+  makeZip({ "[Content_Types].xml": CT, "word/document.xml": "<w:document/>", "docProps/app.xml": `<Properties>${app}</Properties>`, ...extra });
+
+test("recognises Office files by their parts, and refuses other zips", () => {
+  expect(detectFile(docx("<Application>Microsoft Office Word</Application>"))).toBe("office");
+  expect(detectFile(makeZip({ "notes.txt": "hello" }))).toBeNull();
+  expect(detectFile(makeZip({ "[Content_Types].xml": CT, "readme.txt": "x" }))).toBeNull();
+  expect(FILE_KIND.office).toBe("document");
+});
+
+test("an Office file naming an AI tool as its application is flagged, a Word one is not", () => {
+  const ai = scanProvenance(docx("<Application>Adobe Firefly</Application>"), "office");
+  expect(ai.verdict).toBe("ai_markers");
+  expect(ai.findings.map((f) => f.id)).toContain("tool-adobe-firefly");
+  const plain = scanProvenance(docx("<Application>Microsoft Office Word</Application>"), "office");
+  expect(plain.verdict).toBe("none_found");
+});
+
+test("an Office file's author or body text never counts as a tool name", () => {
+  const core = '<cp:coreProperties><dc:creator>Luma</dc:creator><dc:title>Midjourney and Sora</dc:title></cp:coreProperties>';
+  const p = scanProvenance(docx("<Application>Microsoft Office Word</Application>", { "docProps/core.xml": core, "word/document.xml": "<w:t>Midjourney</w:t>" }), "office");
+  expect(p.verdict).toBe("none_found");
+});
+
+test("an AI source-type declaration in custom properties is read from a compressed Office file", () => {
+  const custom = '<Properties><property name="src"><vt:lpwstr>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</vt:lpwstr></property></Properties>';
+  const p = scanProvenance(docx("<Application>Word</Application>", { "docProps/custom.xml": custom }), "office");
+  expect(p.verdict).toBe("ai_markers");
+});
+
+test("stored (uncompressed) entries are read, and an oversized entry cannot blow up memory", () => {
+  const stored = makeZip({ "[Content_Types].xml": CT, "xl/workbook.xml": "<w/>", "docProps/app.xml": "<Properties><Application>Runway</Application></Properties>" }, false);
+  expect(scanProvenance(stored, "office").verdict).toBe("ai_markers");
+  const bomb = makeZip({ "[Content_Types].xml": CT, "word/document.xml": "<w/>", "docProps/app.xml": "A".repeat(5_000_000) });
+  expect(() => scanProvenance(bomb, "office")).not.toThrow();
+});

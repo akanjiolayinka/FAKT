@@ -19,7 +19,7 @@ export default function AuthenticityPage() {
           <div className="stack">
             <h1 className="t-title">Check a file for AI marks</h1>
             <p className="t-secondary">
-              Look inside an image, audio clip, video or PDF for tags and Content Credentials that say it was made or edited
+              Look inside an image, audio clip, video, PDF or Office document (DOCX, XLSX, PPTX) for tags and Content Credentials that say it was made or edited
               with AI. FAKT reads the tags it finds and reports them plainly.
             </p>
           </div>

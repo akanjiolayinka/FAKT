@@ -1,4 +1,5 @@
 import type { FileKind, FileType } from "../types.ts";
+import { isOfficeZip } from "./zip.ts";
 
 export const FILE_KIND: Record<FileType, FileKind> = {
   jpeg: "image",
@@ -12,6 +13,7 @@ export const FILE_KIND: Record<FileType, FileKind> = {
   ogg: "audio",
   flac: "audio",
   pdf: "document",
+  office: "document",
 };
 
 /** Types the external image detector accepts. */
@@ -40,6 +42,7 @@ export function detectFile(b: Uint8Array): FileType | null {
     return null;
   }
   if (head4 === "%PDF") return "pdf";
+  if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) return isOfficeZip(b) ? "office" : null;
   if (head4 === "OggS") return "ogg";
   if (head4 === "fLaC") return "flac";
   if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return "webm";

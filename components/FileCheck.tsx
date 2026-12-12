@@ -8,7 +8,7 @@ import type { FileKind, Provenance } from "../lib/types.ts";
 type Result = { name: string; type: string; kind: FileKind; bytes: number; sha256: string; provenance: Provenance };
 type Capabilities = { external: boolean; maxBytes: number };
 
-const ACCEPT = ".jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.pdf";
+const ACCEPT = ".jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.pdf,.docx,.xlsx,.pptx";
 const KIND_WORD: Record<FileKind, string> = { image: "Image", audio: "Audio", video: "Video", document: "Document" };
 const TIMEOUT_MS = 60_000;
 

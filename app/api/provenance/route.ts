@@ -22,7 +22,7 @@ export async function GET() {
 }
 
 /**
- * Scans an uploaded image, audio, video or PDF file for AI tags and Content Credentials.
+ * Scans an uploaded image, audio, video, PDF or Office file for AI tags and Content Credentials.
  * The file is read in memory and discarded. Only the result and a fingerprint are returned.
  * `?external=1` also sends an image to Google's detector, and only when it is configured.
  */
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
   const type = detectFile(buf);
   if (!type) {
-    return fail("We can check images (JPEG, PNG, WebP), audio (MP3, WAV, M4A, OGG, FLAC), video (MP4, WebM) and PDF files.", 400);
+    return fail("We can check images (JPEG, PNG, WebP), audio (MP3, WAV, M4A, OGG, FLAC), video (MP4, WebM), PDF and Office (DOCX, XLSX, PPTX) files.", 400);
   }
   const kind = FILE_KIND[type];
 

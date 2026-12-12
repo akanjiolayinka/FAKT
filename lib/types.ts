@@ -59,7 +59,7 @@ export type Report = {
 };
 
 /** Every file type FAKT can scan for AI markers. Identified by content, never by name. */
-export type FileType = "jpeg" | "png" | "webp" | "mp4" | "m4a" | "webm" | "mp3" | "wav" | "ogg" | "flac" | "pdf";
+export type FileType = "jpeg" | "png" | "webp" | "mp4" | "m4a" | "webm" | "mp3" | "wav" | "ogg" | "flac" | "pdf" | "office";
 export type FileKind = "image" | "audio" | "video" | "document";
 
 /** One clue found in a file. Clues are indicators, never proof either way. */
