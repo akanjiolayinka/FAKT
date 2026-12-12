@@ -92,7 +92,16 @@ Mirror of the "Demo readiness checklist" in `AGENTS.md`, with how to verify each
   - *Partially verified:* `bun audit --audit-level=high` reports no vulnerabilities across 62 packages. The browser console/network-tab half still needs an actual browser, not just curl.
 - [x] **Tokens per investigation and cost per investigation are known and stated in the pitch.**
   - *Verified 2026-12-12:* live runs of the three demo claims, one real claim and one news link (`bun run smoke:live`). See Overview.
-  - *Live-mode note:* the three demo claims below are written for **demo mode**. Live, they come back **Inconclusive**, because they name no country or election and the demo reference facts are not used outside demo mode. For a live demo, use real, public claims, e.g. "INEC has fixed the 2027 presidential election for February 2027" (returned Supported live). A live Contradicted example still needs choosing.
+  - *Live-mode note:* the three demo claims below are written for **demo mode**. Live, they come back **Inconclusive**, because they name no country or election and the demo reference facts are not used outside demo mode. For a live demo, use real, public claims, e.g. "INEC has fixed the 2027 presidential election for February 2027" (returned Supported live). See "Live demo claims" below.
+
+## Live demo claims (PROVIDER_MODE=live, ELECTION_COUNTRY=nigeria)
+
+Verified live on 2026-12-12 against INEC's own pages. Re-run each one on the morning of the demo, because INEC can revise its calendar.
+
+1. **Supported:** `The presidential election will hold on 16 January 2027` (Strong evidence, INEC calendar plus news)
+2. **Contradicted (the best story):** `INEC has fixed the 2027 presidential election for February 2027`. In February 2026 the news did report 20 February 2027. INEC's calendar now says 16 January 2027, and FAKT explains that the older reports are outdated.
+3. **Contradicted:** `You can vote without your PVC using your NIN` or `Polls close at 6pm on election day`
+4. **Inconclusive:** `A candidate secretly owns twelve printing companies`
   - *How to verify:* Run a real investigation with the configured provider, read the logged token count, compute the cost, and replace `TBD` in this script with the measured numbers.
 - [ ] **A 60-second script exists: problem, paste, report, security angle.**
   - *How to verify:* Read this file aloud with a timer and confirm all four parts fit within 60 seconds.
