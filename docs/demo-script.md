@@ -4,8 +4,9 @@
 
 - **Target length:** 60 seconds
 - **Mode:** Live app or offline demo mode (`FakeLlm` and `FakeSearch` in `lib/providers/fake.ts`)
-- **Tokens per investigation:** about 1,000–1,200 for a pasted message (2 model calls, 1 search per claim); about 3,000 for a news article link with 3 claims. Measured live on 2026-12-12 with Groq `openai/gpt-oss-20b`, `LLM_REASONING_EFFORT=low`.
-- **Cost per investigation:** under $0.0004 in model fees for a message, under $0.001 for an article. This is the upper bound if every token were billed at the output rate, using Groq's listed $0.075 per million input and $0.30 per million output tokens (third-party trackers, Oct 2026; confirm on groq.com/pricing). Tavily searches (1–3 per check) come out of the free monthly allowance.
+- **Tokens per investigation:** about 1,150–1,350 for a pasted message (2 model calls, 1 search per claim); about 3,000 for a news article link with 3 claims. Measured live on 2026-12-12 with Groq: `openai/gpt-oss-20b` to extract, `openai/gpt-oss-120b` to compare, `LLM_REASONING_EFFORT=low`.
+- **Cost per investigation:** under $0.001 in model fees for a message, under $0.003 for an article. This is the upper bound if every token were billed at the highest reported output rate ($0.71 per million, gpt-oss-120b, Dec 2026; other trackers say $0.60). Confirm on groq.com/pricing. Tavily searches (1–3 per check) come out of the free monthly allowance.
+- **Why the larger compare model:** on "INEC has fixed the 2027 presidential election for February 2027, share with everyone", the 20b model answered "Misleading" 3 times out of 3 (it read the presidential and governorship dates as two presidential dates). The 120b model answered Contradicted 3 times out of 3, and the full live demo set (8 claims) came back as expected.
 - **Time per investigation:** 2–3.5 s for a message, about 4.5 s for an article.
 
 ---
@@ -30,7 +31,7 @@ I tap Check. FAKT shows each step as it works: reading the claim, finding source
 
 ### 0:45 to 1:00 — Security Angle
 
-"And you can verify the tool itself. Every report shows the SHA-256 fingerprint of what you sent, and `/security` shows FAKT's live security headers and that it loads no third-party scripts. Each check uses about a thousand tokens and costs well under a tenth of a cent, so it stays fast and cheap to run."
+"And you can verify the tool itself. Every report shows the SHA-256 fingerprint of what you sent, and `/security` shows FAKT's live security headers and that it loads no third-party scripts. Each check uses about twelve hundred tokens and costs under a tenth of a cent, so it stays fast and cheap to run."
 
 ---
 

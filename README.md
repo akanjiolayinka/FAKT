@@ -269,8 +269,8 @@ PROVIDER_MODE=fake            # fake | live
 LLM_PROVIDER=openai-compatible
 LLM_BASE_URL=
 LLM_API_KEY=
-LLM_MODEL_EXTRACT=            # small, cheap model
-LLM_MODEL_COMPARE=
+LLM_MODEL_EXTRACT=            # small, cheap model (we use openai/gpt-oss-20b on Groq)
+LLM_MODEL_COMPARE=            # stronger model for comparison (we use openai/gpt-oss-120b)
 LLM_REASONING_EFFORT=         # optional: low, medium or high, for reasoning models (e.g. gpt-oss on Groq)
 
 SEARCH_PROVIDER=tavily
