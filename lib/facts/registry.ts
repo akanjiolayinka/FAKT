@@ -42,6 +42,53 @@ export const REFERENCE_FACTS: ReferenceFact[] = [
     keywords: ["registration", "register", "voter", "closes", "deadline", "june"],
     demo: true,
   },
+  // Real entries: copied word for word from inecnigeria.org on 2026-12-12 (table cells joined with " — ").
+  // Re-open each URL and update `reviewed` before relying on it; INEC can revise its calendar.
+  {
+    id: "inec-2027-presidential-date",
+    issuer: "Independent National Electoral Commission (INEC)",
+    url: "https://inecnigeria.org/elections/calendar",
+    statement: "Presidential / National Assembly Election — Nationwide (36 States & FCT) — General Election — January 16, 2027 — Upcoming",
+    reviewed: "2026-12-12",
+    keywords: ["presidential", "president", "national", "assembly", "general", "election", "january", "2027", "postponed", "moved", "rescheduled", "shifted"],
+    demo: false,
+  },
+  {
+    id: "inec-2027-governorship-date",
+    issuer: "Independent National Electoral Commission (INEC)",
+    url: "https://inecnigeria.org/elections/calendar",
+    statement: "Governorship / State House Of Assembly Election — Participating States & State Constituencies — Governorship — February 6, 2027 — Upcoming",
+    reviewed: "2026-12-12",
+    keywords: ["governorship", "governor", "governors", "gubernatorial", "state", "house", "february", "2027"],
+    demo: false,
+  },
+  {
+    id: "inec-voting-hours",
+    issuer: "Independent National Electoral Commission (INEC)",
+    url: "https://inecnigeria.org/elections/calendar",
+    statement: "Accreditation and voting proceed simultaneously from 8:30 AM to 2:30 PM on scheduled election days.",
+    reviewed: "2026-12-12",
+    keywords: ["accreditation", "voting", "polls", "polling", "close", "closes", "opens", "hours", "time", "6pm", "5pm", "4pm", "3pm", "extended"],
+    demo: false,
+  },
+  {
+    id: "inec-pvc-bvas",
+    issuer: "Independent National Electoral Commission (INEC)",
+    url: "https://inecnigeria.org/elections/calendar",
+    statement: "All voters must present their Permanent Voter Card (PVC) for verification via the Bimodal Voter Accreditation System (BVAS).",
+    reviewed: "2026-12-12",
+    keywords: ["pvc", "pvcs", "permanent", "card", "bvas", "without", "nin", "identification", "vote", "verification"],
+    demo: false,
+  },
+  {
+    id: "inec-cvr-ended",
+    issuer: "Independent National Electoral Commission (INEC)",
+    url: "https://cvr.inecnigeria.org/",
+    statement: "The Continuous Voter Registration (CVR) exercise has ended. Thank you for your participation. Please expect an email notification once administrative processes are completed, and follow the INEC Website for official updates. As a registered voter, you can still get a downloadable PVC and find your polling unit.",
+    reviewed: "2026-12-12",
+    keywords: ["registration", "register", "registered", "cvr", "continuous", "voter", "voters", "still", "open", "ended", "closed", "deadline", "extended"],
+    demo: false,
+  },
 ];
 
 const MIN_OVERLAP = 2;
