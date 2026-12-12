@@ -16,6 +16,7 @@ import { compareEvidence } from "./compare.ts";
 import { inconclusiveReport } from "./verify.ts";
 import { applyWeights } from "./weigh.ts";
 import { findSignals } from "./signals.ts";
+import { REFERENCE_FACTS } from "../facts/registry.ts";
 
 export type Deps = {
   llm: LlmProvider;
@@ -26,6 +27,19 @@ export type Deps = {
   cap: SpendCap;
   demo: boolean;
 };
+
+/**
+ * Bump when a change to the pipeline's logic should stop older cached reports being reused
+ * (prompts, weighing rules, label checks). Model, country and fact changes are picked up automatically.
+ */
+export const PIPELINE_REVISION = "2026-12-12.2";
+
+/** Identifies the pipeline that made a report, so a fix or a model change is not hidden behind the cache. */
+export function pipelineTag(cfg: Config): string {
+  const facts = createHash("sha256").update(JSON.stringify(REFERENCE_FACTS)).digest("hex").slice(0, 12);
+  const parts = [PIPELINE_REVISION, cfg.mode, cfg.modelExtract, cfg.modelCompare, cfg.reasoningEffort ?? "", cfg.electionCountry ?? "", facts];
+  return createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16);
+}
 
 export function fingerprint(input: Input): string {
   const basis =
@@ -41,7 +55,7 @@ export async function createInvestigation(
   deps: Deps,
 ): Promise<{ id: string; cached: boolean; deleteToken: string }> {
   const sha256 = fingerprint(input);
-  const found = await deps.store.findByHash(sha256, { demo: deps.demo });
+  const found = await deps.store.findByHash(sha256, { demo: deps.demo, pipeline: pipelineTag(deps.cfg) });
   // Reports made before evidence weighing existed are not reused, so every answer carries weights.
   const hit = found?.report?.strength ? found : undefined;
   const id = newId();
@@ -136,7 +150,7 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
       const reason = extracted.parseFailed
         ? "The analysis did not return a usable answer."
         : "We did not find a factual claim we could check in this.";
-      inv.report = { ...inconclusiveReport(reason, []), strength: "none", signals: inv.input.kind === "text" ? findSignals(text) : [], demo: deps.demo };
+      inv.report = { ...inconclusiveReport(reason, []), strength: "none", signals: inv.input.kind === "text" ? findSignals(text) : [], demo: deps.demo, pipeline: pipelineTag(deps.cfg) };
       inv.status = "done";
       inv.step = "done";
       inv.tokens = usage.tokens;
@@ -166,7 +180,7 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
     if (searchFailed && retrieved.length > 0) {
       weighed.explanation = `Our source search could not be reached right now, so only curated reference facts were checked. ${weighed.explanation}`;
     }
-    inv.report = { ...weighed, signals, demo: deps.demo };
+    inv.report = { ...weighed, signals, demo: deps.demo, pipeline: pipelineTag(deps.cfg) };
     inv.status = "done";
     inv.step = "done";
     inv.tokens = usage.tokens;

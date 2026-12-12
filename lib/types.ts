@@ -56,6 +56,8 @@ export type Report = {
   demo?: boolean;
   strength?: Strength;
   signals?: Signal[];
+  /** Which pipeline made this report (code revision, models, country, facts). Cached reports are reused only on a match. */
+  pipeline?: string;
 };
 
 /** Every file type FAKT can scan for AI markers. Identified by content, never by name. */

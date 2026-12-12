@@ -277,3 +277,20 @@ test("the extract prompt carries the election country and today's date when give
   expect(systems[1]).not.toContain("Context:");
   expect(systems[1]).not.toContain("{CONTEXT}");
 });
+
+test("a cached report is reused only while the pipeline (models, country, facts, code revision) is unchanged", async () => {
+  const { pipelineTag } = await import("../lib/pipeline/run.ts");
+  const store = new MemoryStore();
+  const text = "Polling day has been moved to Friday, share with everyone";
+  const d1 = deps({ store });
+  const first = await createInvestigation({ kind: "text", text }, d1);
+  await runInvestigation(first.id, d1);
+  expect((await store.get(first.id))?.report?.pipeline).toBe(pipelineTag(d1.cfg));
+  expect((await createInvestigation({ kind: "text", text }, d1)).cached).toBe(true);
+
+  const d2 = deps({ store, cfg: { ...getConfig(), modelCompare: "a-stronger-model" } });
+  expect(pipelineTag(d2.cfg)).not.toBe(pipelineTag(d1.cfg));
+  expect((await createInvestigation({ kind: "text", text }, d2)).cached).toBe(false);
+  const d3 = deps({ store, cfg: { ...getConfig(), electionCountry: "ghana" } });
+  expect((await createInvestigation({ kind: "text", text }, d3)).cached).toBe(false);
+});

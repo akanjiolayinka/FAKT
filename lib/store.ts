@@ -23,7 +23,7 @@ export function verifyDeleteToken(inv: Investigation, token: string | null | und
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export type FindByHashOptions = { demo?: boolean };
+export type FindByHashOptions = { demo?: boolean; pipeline?: string };
 
 /** Counts only. Never includes submitted text, hashes or ids. */
 export type StoreSummary = {
@@ -102,6 +102,10 @@ function isStaleRunning(inv: Investigation, now: number): boolean {
   return Number.isFinite(created) && now - created > STALE_RUNNING_MS;
 }
 
+function matchesPipeline(inv: Investigation, pipeline: string | undefined): boolean {
+  return pipeline === undefined || inv.report?.pipeline === pipeline;
+}
+
 function matchesDemo(inv: Investigation, demo: boolean | undefined): boolean {
   if (demo === undefined) return true;
   const invDemo = inv.report?.demo ?? inv.demo ?? false;
@@ -150,7 +154,7 @@ export class MemoryStore implements Store {
         this.items.delete(id);
         continue;
       }
-      if (inv.sha256 === sha256 && inv.status === "done" && matchesDemo(inv, opts.demo)) return inv;
+      if (inv.sha256 === sha256 && inv.status === "done" && matchesDemo(inv, opts.demo) && matchesPipeline(inv, opts.pipeline)) return inv;
     }
     return undefined;
   }
@@ -308,7 +312,7 @@ export class FileStore extends MemoryStore {
       const id = this.hashIndex.get(k);
       if (!id) continue;
       const inv = await this.get(id);
-      if (inv && inv.status === "done" && matchesDemo(inv, opts.demo)) return inv;
+      if (inv && inv.status === "done" && matchesDemo(inv, opts.demo) && matchesPipeline(inv, opts.pipeline)) return inv;
       this.hashIndex.delete(k);
     }
     return undefined;
