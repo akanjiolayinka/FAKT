@@ -195,3 +195,66 @@ test("DELETE /api/investigations/[id] returns 404 for an unknown id even with sa
   });
   expect(res.status).toBe(404);
 });
+
+// A minimal WAV: 8 kHz, 8-bit mono, 2 seconds of silence.
+function tinyWav(seconds: number): Uint8Array {
+  const rate = 8000;
+  const n = rate * seconds;
+  const b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + n, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate, 28);
+  b.writeUInt16LE(1, 32);
+  b.writeUInt16LE(8, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(n, 40);
+  return new Uint8Array(b);
+}
+
+function postMedia(body: Uint8Array, type = "application/octet-stream") {
+  return uploadMediaRoute(
+    new Request("https://fakt.example/api/media", {
+      method: "POST",
+      headers: { "content-type": type, "x-forwarded-for": `test-${Math.random()}`, ...ORIGIN },
+      body: body as Uint8Array<ArrayBuffer>,
+    }),
+  );
+}
+
+test("POST /api/media fingerprints a short recording, and its receipt is accepted with the length", async () => {
+  const res = await postMedia(tinyWav(2), "audio/wav");
+  expect(res.status).toBe(200);
+  const m = (await res.json()) as { kind: string; type: string; sha256: string; cleanedSha256: string; removed: string[]; durationSeconds: number; provenance: unknown; receipt: string };
+  expect(m.kind).toBe("recording");
+  expect(m.type).toBe("wav");
+  expect(m.durationSeconds).toBe(2);
+  expect(m.removed).toEqual([]);
+  expect(m.cleanedSha256).toBe(m.sha256);
+
+  const media = { type: m.type, sha256: m.sha256, cleanedSha256: m.cleanedSha256, removed: m.removed, provenance: m.provenance, durationSeconds: m.durationSeconds };
+  const ok = await createInvestigationRoute(
+    postJson({ kind: "text", text: "This claim has a verified recording attached for testing purposes.", media, mediaReceipt: m.receipt }),
+  );
+  expect(ok.status).toBe(202);
+  createdIds.push(((await ok.json()) as { id: string }).id);
+
+  // Changing the length breaks the receipt.
+  const forged = await createInvestigationRoute(
+    postJson({ kind: "text", text: "This claim has a verified recording attached for testing purposes.", media: { ...media, durationSeconds: 1 }, mediaReceipt: m.receipt }),
+  );
+  expect(forged.status).toBe(400);
+});
+
+test("POST /api/media rejects long or unknown files with plain messages", async () => {
+  const long = await postMedia(tinyWav(200));
+  expect(long.status).toBe(400);
+  expect(((await long.json()) as { error: string }).error).toContain("too long");
+  const mp3 = await postMedia(new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]));
+  expect(mp3.status).toBe(400);
+  expect(((await mp3.json()) as { error: string }).error).toContain("recordings");
+});

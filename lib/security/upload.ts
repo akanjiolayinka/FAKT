@@ -186,7 +186,7 @@ function receiptKey(): Buffer {
 
 function receiptPayload(media: Media, expiresAt: number): string {
   const provenance = media.provenance ? JSON.stringify(canonicalProvenance(media.provenance)) : "";
-  return [media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), provenance, String(expiresAt)].join("\n");
+  return [media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), provenance, String(media.durationSeconds ?? ""), String(expiresAt)].join("\n");
 }
 
 /** Signs inspected media metadata so POST /api/investigations can verify it came from POST /api/media. */

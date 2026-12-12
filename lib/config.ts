@@ -37,6 +37,8 @@ export function getConfig() {
     maxInputChars: int("MAX_INPUT_CHARS", 4000),
     dailyTokenCap: int("DAILY_SPEND_CAP_TOKENS", 200000),
     maxUploadBytes: int("MAX_UPLOAD_MB", 10) * 1024 * 1024,
+    maxRecordingBytes: int("MAX_RECORDING_MB", 25) * 1024 * 1024,
+    maxRecordingSeconds: int("MAX_RECORDING_SECONDS", 180),
     retentionDays: int("REPORT_RETENTION_DAYS", 7),
     /** How many proxies in front of the app append to x-forwarded-for. */
     trustProxyHops: int("TRUST_PROXY_HOPS", 1),

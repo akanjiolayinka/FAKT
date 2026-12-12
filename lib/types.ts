@@ -77,13 +77,20 @@ export type Provenance = {
   externalModel?: string;
 };
 
+export type ImageType = "jpeg" | "png" | "webp";
+export type RecordingType = "mp4" | "webm" | "ogg" | "wav";
+export const RECORDING_TYPES: readonly RecordingType[] = ["mp4", "webm", "ogg", "wav"];
+
+/** An attached file's fingerprint. Recordings carry their length; nothing is removed from them because they are never kept. */
 export type Media = {
-  type: "jpeg" | "png" | "webp";
+  type: ImageType | RecordingType;
   sha256: string;
   cleanedSha256: string;
   removed: string[];
   /** Read from the file before hidden data was removed. Covered by the signed receipt. */
   provenance?: Provenance;
+  /** Recordings only: whole seconds, read from the container header. Covered by the signed receipt. */
+  durationSeconds?: number;
 };
 export type Input = { kind: "text" | "url"; text?: string; url?: string; truncated?: boolean; media?: Media };
 

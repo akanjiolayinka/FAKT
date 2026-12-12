@@ -1,4 +1,4 @@
-import type { Input, Media } from "./types.ts";
+import { RECORDING_TYPES, type Input, type Media, type RecordingType } from "./types.ts";
 import { isAllowedRemovedLabel, verifyMediaReceipt } from "./security/upload.ts";
 import { parseProvenance } from "./security/provenance.ts";
 
@@ -20,21 +20,28 @@ function parseMedia(v: unknown, receipt: unknown, requireReceipt: boolean): Medi
   const ok =
     typeof m === "object" &&
     !Array.isArray(m) &&
-    Object.keys(m).every((k) => ["type", "sha256", "cleanedSha256", "removed", "provenance"].includes(k)) &&
-    (m.type === "jpeg" || m.type === "png" || m.type === "webp") &&
+    Object.keys(m).every((k) => ["type", "sha256", "cleanedSha256", "removed", "provenance", "durationSeconds"].includes(k)) &&
+    (m.type === "jpeg" || m.type === "png" || m.type === "webp" || RECORDING_TYPES.includes(m.type as RecordingType)) &&
     typeof m.sha256 === "string" && HEX64.test(m.sha256) &&
     typeof m.cleanedSha256 === "string" && HEX64.test(m.cleanedSha256) &&
     Array.isArray(m.removed) && m.removed.length <= 8 &&
     m.removed.every((r) => typeof r === "string" && isAllowedRemovedLabel(r));
-  if (!ok) throw new ValidationError("The attached image details do not look right. Try attaching it again.");
+  const isRecording = RECORDING_TYPES.includes(m.type as RecordingType);
+  // Recordings must carry a sane length and no "removed" claims; images must not carry a length.
+  const shapeOk = isRecording
+    ? Number.isInteger(m.durationSeconds) && (m.durationSeconds as number) >= 1 && (m.durationSeconds as number) <= 3600 &&
+      (m.removed as unknown[]).length === 0 && m.cleanedSha256 === m.sha256
+    : m.durationSeconds === undefined;
+  if (!ok || !shapeOk) throw new ValidationError("The attached file details do not look right. Try attaching it again.");
   const provenance = m.provenance === undefined ? undefined : parseProvenance(m.provenance);
-  if (provenance === null) throw new ValidationError("The attached image details do not look right. Try attaching it again.");
+  if (provenance === null) throw new ValidationError("The attached file details do not look right. Try attaching it again.");
   const media: Media = {
     type: m.type as Media["type"],
     sha256: m.sha256 as string,
     cleanedSha256: m.cleanedSha256 as string,
     removed: m.removed as string[],
     ...(provenance ? { provenance } : {}),
+    ...(isRecording ? { durationSeconds: m.durationSeconds as number } : {}),
   };
   if (receipt !== undefined && receipt !== null) {
     if (typeof receipt !== "string" || !verifyMediaReceipt(media, receipt)) {
