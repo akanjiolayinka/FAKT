@@ -183,7 +183,7 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
             disabled={mediaDemoBusy}
             onClick={() => { setActiveTab(kind); setError(""); }}
           >
-            {kind === "document" ? "Document" : kind[0].toUpperCase() + kind.slice(1)}
+            {kind === "document" ? "Document (demo)" : `${kind[0].toUpperCase() + kind.slice(1)} (demo)`}
           </button>
         ))}
       </div>
@@ -556,7 +556,10 @@ function MediaCheckForm({
           />
         </div>
         <p className="callout" role="note">
-          <span>This is a demonstration only. The file is hashed locally, but its contents are not analyzed and no live source checks are run.</span>
+          <span>
+            This tab is a local demonstration only. The file is hashed in your browser, not analyzed. For a real AI-tag and Content Credentials scan, use{" "}
+            <a className="link" href="/authenticity">the file check</a>.
+          </span>
         </p>
       </div>
       <div className="dock">
