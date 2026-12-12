@@ -166,6 +166,7 @@ time {
 }
 .row-between {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -1372,9 +1373,13 @@ time {
 .report-stats li {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
   padding: var(--space-3) var(--space-4);
   background: var(--bg);
   border-radius: var(--radius-input);
+}
+.report-stats .t-small {
+  overflow-wrap: break-word;
 }
 .report-stats li[data-stance="supports"] .tile-num {
   color: var(--ok);
