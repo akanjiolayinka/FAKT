@@ -44,3 +44,16 @@ test("finding text is rendered as text, not markup", () => {
   expect(html).not.toContain("<img");
   expect(html).toContain("&lt;img");
 });
+
+test("audio and video results link to Google's SynthID check and say FAKT cannot analyse the content", () => {
+  for (const kind of ["video", "audio"] as const) {
+    const html = renderToStaticMarkup(<ProvenanceCard provenance={clean} id="t" kind={kind} />);
+    expect(html).toContain(`Unsure about this ${kind}?`);
+    expect(html).toContain('href="https://support.google.com/gemini/answer/16722517"');
+    expect(html).toContain('rel="noopener noreferrer"');
+  }
+  for (const kind of ["image", "document"] as const) {
+    expect(renderToStaticMarkup(<ProvenanceCard provenance={clean} id="t" kind={kind} />)).not.toContain("SynthID");
+  }
+  expect(render(clean)).not.toContain("SynthID");
+});

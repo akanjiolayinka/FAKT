@@ -105,7 +105,7 @@ export function FileCheck() {
           <p className="t-card-title">{result.name}</p>
           <p className="t-small">{KIND_WORD[result.kind]} &middot; {result.type.toUpperCase()} &middot; {size(result.bytes)}</p>
         </div>
-        <ProvenanceCard provenance={result.provenance} id="file-check" />
+        <ProvenanceCard provenance={result.provenance} id="file-check" kind={result.kind} />
         <div className="stack">
           <p className="t-small">Fingerprint of this file (SHA-256)</p>
           <p className="t-mono">{result.sha256}</p>
@@ -134,7 +134,7 @@ export function FileCheck() {
           onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }}
         />
         <p id="provenance-help" className="help">
-          Images (JPEG, PNG, WebP), audio (MP3, WAV, M4A, OGG, FLAC), video (MP4, WebM) and PDF, up to {Math.floor(caps.maxBytes / 1024 / 1024)} MB.
+          Images (JPEG, PNG, WebP), audio (MP3, WAV, M4A, OGG, FLAC), video (MP4, WebM), PDF and Office files (DOCX, XLSX, PPTX), up to {Math.floor(caps.maxBytes / 1024 / 1024)} MB.
           The file is read in memory on our server and not saved.
         </p>
         {file ? <p className="t-small">Selected: {file.name.slice(0, 80)} ({size(file.size)})</p> : null}
