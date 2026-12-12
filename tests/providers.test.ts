@@ -1,6 +1,7 @@
 import { test, expect, afterEach } from "bun:test";
 import { OpenAiCompatibleLlm, contentText, endpoint } from "../lib/providers/llm.ts";
 import { TavilySearch, normalizeDate } from "../lib/providers/search.ts";
+import { getConfig } from "../lib/config.ts";
 
 const KEY = "sk-SECRET-test-key-123";
 const realFetch = globalThis.fetch;
@@ -197,4 +198,30 @@ test("normalizeDate handles ISO, RFC 2822 and junk", () => {
   expect(normalizeDate("Fri, 02 Jan 2026 00:00:00 GMT")).toBe("2026-01-02");
   expect(normalizeDate("yesterday")).toBeUndefined();
   expect(normalizeDate(null)).toBeUndefined();
+});
+
+test("llm: reasoning effort is sent only when configured, on every body variant", async () => {
+  const ok = json({ choices: [{ message: { content: "{}" } }], usage: { total_tokens: 3 } });
+  const none = stub(ok);
+  await new OpenAiCompatibleLlm("https://llm.example/v1", KEY).complete(req);
+  expect("reasoning_effort" in none[0].body).toBe(false);
+
+  const calls = stub(json({}, 400), json({}, 400), ok);
+  await new OpenAiCompatibleLlm("https://llm.example/v1", KEY, 30_000, { reasoningEffort: "low" }).complete(req);
+  expect(calls.map((c) => c.body.reasoning_effort)).toEqual(["low", "low", "low"]);
+});
+
+test("config: LLM_REASONING_EFFORT accepts only low, medium or high", () => {
+  const prev = process.env.LLM_REASONING_EFFORT;
+  try {
+    process.env.LLM_REASONING_EFFORT = "low";
+    expect(getConfig().reasoningEffort).toBe("low");
+    process.env.LLM_REASONING_EFFORT = "max; drop";
+    expect(getConfig().reasoningEffort).toBeUndefined();
+    delete process.env.LLM_REASONING_EFFORT;
+    expect(getConfig().reasoningEffort).toBeUndefined();
+  } finally {
+    if (prev === undefined) delete process.env.LLM_REASONING_EFFORT;
+    else process.env.LLM_REASONING_EFFORT = prev;
+  }
 });

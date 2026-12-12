@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Config } from "../config.ts";
 import type { Input, Investigation, Step } from "../types.ts";
-import type { LlmProvider } from "../providers/llm.ts";
+import { ProviderError, type LlmProvider } from "../providers/llm.ts";
 import type { SearchProvider } from "../providers/search.ts";
 import type { Store } from "../store.ts";
 import { hashDeleteToken, newId } from "../store.ts";
@@ -177,6 +177,10 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
       demo: deps.demo,
     });
   } catch (e) {
+    // The AI provider's own rate limit is "busy", not a fault in the person's submission.
+    if (e instanceof ProviderError && e.message === "llm_http_429") {
+      return fail("FAKT is very busy right now. Please try again in a minute.", "provider_busy");
+    }
     await fail("Something went wrong while checking this. Please try again.", safeErrorCode(e));
   }
 }

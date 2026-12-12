@@ -21,13 +21,18 @@ export class ProviderError extends Error {
 const VARIANTS = ["json", "plain", "reasoning"] as const;
 type Variant = (typeof VARIANTS)[number];
 
-function body(req: LlmRequest, v: Variant): Record<string, unknown> {
+export type ReasoningEffort = "low" | "medium" | "high";
+export type LlmOptions = { reasoningEffort?: ReasoningEffort };
+
+function body(req: LlmRequest, v: Variant, opts: LlmOptions): Record<string, unknown> {
   const messages = [
     { role: "system", content: req.system },
     { role: "user", content: req.user },
   ];
-  if (v === "reasoning") return { model: req.model, max_completion_tokens: req.maxTokens, messages };
-  const base = { model: req.model, temperature: 0, max_tokens: req.maxTokens, messages };
+  // Reasoning models count their thinking against the output cap; a low effort leaves room for the answer.
+  const effort = opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {};
+  if (v === "reasoning") return { model: req.model, max_completion_tokens: req.maxTokens, messages, ...effort };
+  const base = { model: req.model, temperature: 0, max_tokens: req.maxTokens, messages, ...effort };
   return v === "json" ? { ...base, response_format: { type: "json_object" } } : base;
 }
 
@@ -55,6 +60,7 @@ export class OpenAiCompatibleLlm implements LlmProvider {
     private baseUrl: string,
     private apiKey: string,
     private timeoutMs = 30_000,
+    private opts: LlmOptions = {},
   ) {}
 
   private async post(req: LlmRequest, v: Variant): Promise<Response> {
@@ -62,7 +68,7 @@ export class OpenAiCompatibleLlm implements LlmProvider {
       return await fetch(endpoint(this.baseUrl), {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
-        body: JSON.stringify(body(req, v)),
+        body: JSON.stringify(body(req, v, this.opts)),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (e) {

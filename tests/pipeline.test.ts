@@ -240,3 +240,14 @@ test("reports made before weighing existed are not reused from cache", async () 
   const again = await createInvestigation({ kind: "text", text }, d);
   expect(again.cached).toBe(false);
 });
+
+test("a provider rate limit (429) shows the calm busy message, not a generic error", async () => {
+  const { ProviderError } = await import("../lib/providers/llm.ts");
+  const busy = { complete: async () => { throw new ProviderError("llm_http_429"); } };
+  const inv = await check("Polling day has been moved to Friday, share with everyone", deps({ llm: busy }));
+  expect(inv.status).toBe("error");
+  expect(inv.error).toBe("FAKT is very busy right now. Please try again in a minute.");
+  const other = { complete: async () => { throw new ProviderError("llm_http_500"); } };
+  const inv2 = await check("Polling day has been moved to Friday, share with everyone", deps({ llm: other }));
+  expect(inv2.error).toBe("Something went wrong while checking this. Please try again.");
+});

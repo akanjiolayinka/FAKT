@@ -1,3 +1,9 @@
+const EFFORTS = ["low", "medium", "high"] as const;
+function effort(): (typeof EFFORTS)[number] | undefined {
+  const raw = process.env.LLM_REASONING_EFFORT?.trim().toLowerCase();
+  return EFFORTS.find((e) => e === raw);
+}
+
 function int(name: string, fallback: number): number {
   const raw = process.env[name];
   const n = raw === undefined || raw === "" ? NaN : Number(raw);
@@ -13,6 +19,8 @@ export function getConfig() {
     llmApiKey: process.env.LLM_API_KEY ?? "",
     modelExtract: process.env.LLM_MODEL_EXTRACT ?? "",
     modelCompare: process.env.LLM_MODEL_COMPARE ?? "",
+    /** Optional; only for reasoning models that accept `reasoning_effort` (e.g. gpt-oss on Groq). */
+    reasoningEffort: effort(),
     searchApiKey: process.env.SEARCH_API_KEY ?? "",
     maxClaims: int("MAX_CLAIMS", 3),
     maxSourcesPerClaim: int("MAX_SOURCES_PER_CLAIM", 4),

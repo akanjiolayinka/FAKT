@@ -43,9 +43,9 @@ export function liveProviders(cfg: Config): Pick<Deps, "llm" | "search" | "fetch
   }
   const baseUrl = cfg.llmBaseUrl.trim();
   const llmKey = cfg.llmApiKey.trim();
-  const llmCacheKey = `${baseUrl}\0${llmKey}`;
+  const llmCacheKey = `${baseUrl}\0${llmKey}\0${cfg.reasoningEffort ?? ""}`;
   if (!g.__faktLlm || g.__faktLlm.key !== llmCacheKey) {
-    g.__faktLlm = { key: llmCacheKey, client: new OpenAiCompatibleLlm(baseUrl, llmKey) };
+    g.__faktLlm = { key: llmCacheKey, client: new OpenAiCompatibleLlm(baseUrl, llmKey, 30_000, { reasoningEffort: cfg.reasoningEffort }) };
   }
   const searchKey = cfg.searchApiKey.trim();
   if (!g.__faktSearch || g.__faktSearch.key !== searchKey) {
