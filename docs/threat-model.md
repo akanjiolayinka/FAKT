@@ -39,7 +39,7 @@ One page. Keep it current when something changes.
 
 ## Known gaps (hackathon)
 - The rate limiter and spend cap live in memory, so they reset on restart and do not work across several servers.
-- `x-forwarded-for` is trusted for the visitor key. Run behind a proxy that sets it correctly.
+- The visitor key reads `x-forwarded-for` from the right, trusting only `TRUST_PROXY_HOPS` entries written by our own proxies. Without a proxy in front, a client can still forge the header, so production must run behind one (see `docs/deploy.md`).
 - Investigations run in the web process. Use a long-lived Node host, not a serverless platform.
 - Page text is fetched with a size cap but not scanned for malware; it is only ever parsed as text.
 - Snippets from the search provider are used, not full pages, so evidence can be shallow.

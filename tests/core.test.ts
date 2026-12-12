@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, expect } from "bun:test";
 import { parseCreateRequest, ValidationError } from "../lib/validate.ts";
-import { RateLimiter, SpendCap } from "../lib/security/ratelimit.ts";
+import { clientKey, RateLimiter, SpendCap } from "../lib/security/ratelimit.ts";
 import { BodyTooLargeError, readBodyWithLimit } from "../lib/security/body.ts";
 import { sameOrigin } from "../lib/security/origin.ts";
 import { signMediaReceipt } from "../lib/security/upload.ts";
@@ -219,4 +219,28 @@ test("store summary counts labels only, survives restart, and forgets deleted re
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("clientKey trusts only the entries our own proxies appended", () => {
+  // One trusted proxy appends the real address; whatever the client sent before it is ignored.
+  const spoofed = new Headers({ "x-forwarded-for": "1.1.1.1, 2.2.2.2, 203.0.113.9" });
+  expect(clientKey(spoofed, 1)).toBe("203.0.113.9");
+  // Two proxies (e.g. CDN then load balancer): the client is second from the right.
+  expect(clientKey(spoofed, 2)).toBe("2.2.2.2");
+  // Rotating a fake left-hand value does not create a fresh bucket.
+  const a = clientKey(new Headers({ "x-forwarded-for": "9.9.9.1, 203.0.113.9" }), 1);
+  const b = clientKey(new Headers({ "x-forwarded-for": "9.9.9.2, 203.0.113.9" }), 1);
+  expect(a).toBe(b);
+});
+
+test("clientKey handles short chains, blanks and missing headers", () => {
+  expect(clientKey(new Headers({ "x-forwarded-for": "203.0.113.9" }), 3)).toBe("203.0.113.9");
+  expect(clientKey(new Headers({ "x-forwarded-for": " , 203.0.113.9 , " }), 1)).toBe("203.0.113.9");
+  expect(clientKey(new Headers({ "x-real-ip": "198.51.100.4" }), 1)).toBe("198.51.100.4");
+  expect(clientKey(new Headers(), 1)).toBe("local");
+  expect(clientKey(new Headers({ "x-forwarded-for": "a".repeat(200) }), 1).length).toBe(64);
+});
+
+test("TRUST_PROXY_HOPS defaults to 1", () => {
+  expect(getConfig().trustProxyHops).toBe(1);
 });

@@ -25,3 +25,5 @@ Short records of choices that depart from the obvious or from the README.
 - **Curated reference facts, matched by keywords.** `lib/facts/registry.ts` holds short statements copied from official pages with a URL and a reviewed date. Only demo entries ship; real ones must be copied from the official page by a person. They count as official-tier sources.
 - **Warning signs never change the label.** `lib/pipeline/signals.ts` flags urgency, share pressure, capitals and unnamed sources as context only.
 - **No result is a guarantee.** Strength stops at "Strong evidence"; there is no percentage or "certain" level, and every report, the dashboard and the copied summary say so.
+- **Rate-limit visitor key reads `x-forwarded-for` from the right.** Proxies append, so only the last `TRUST_PROXY_HOPS` entries (default 1) are ours; the left-most entry is whatever the client sent and let anyone rotate a fake address for a fresh bucket.
+  Why: Next.js 16 has no `request.ip` and only fills the header from the socket when it is missing.

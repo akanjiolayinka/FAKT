@@ -1,3 +1,5 @@
+import { getConfig } from "../config.ts";
+
 type Bucket = { tokens: number; updated: number };
 
 /** Simple in-memory token bucket. One process only, which is fine for the demo. */
@@ -56,7 +58,17 @@ export class SpendCap {
   }
 }
 
-export function clientKey(headers: Headers): string {
-  const fwd = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return (fwd || headers.get("x-real-ip") || "local").slice(0, 64);
+/**
+ * The visitor key for rate limits. Proxies append to x-forwarded-for, so only the right-most
+ * `hops` entries were written by infrastructure we trust; everything to their left came from
+ * the client and can be forged. With no proxy, Next.js fills the header from the socket only
+ * when the client did not send one, so deploy behind a proxy (see docs/deploy.md).
+ */
+export function clientKey(headers: Headers, hops: number = getConfig().trustProxyHops): string {
+  const chain = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const fwd = chain.length ? chain[Math.max(0, chain.length - hops)] : "";
+  return (fwd || headers.get("x-real-ip")?.trim() || "local").slice(0, 64);
 }

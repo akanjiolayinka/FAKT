@@ -20,6 +20,8 @@ export function getConfig() {
     dailyTokenCap: int("DAILY_SPEND_CAP_TOKENS", 200000),
     maxUploadBytes: int("MAX_UPLOAD_MB", 10) * 1024 * 1024,
     retentionDays: int("REPORT_RETENTION_DAYS", 7),
+    /** How many proxies in front of the app append to x-forwarded-for. */
+    trustProxyHops: int("TRUST_PROXY_HOPS", 1),
     excerptChars: 300,
   };
 }
