@@ -471,7 +471,14 @@ export function ReportView({ id }: { id: string }) {
                 : "AI reads the claims and says which way each source points. Code then weighs each source by who published it, how recent it is and whether it is independent. Citations we could not find were dropped."}
             </p>
             <Link className="link link-action" href="/method">How we weigh evidence</Link>
-            {view.tokens !== undefined ? <p className="t-small">Dev mode: {view.tokens} tokens used for this check.</p> : null}
+            {!view.mediaDemo && view.tokens !== undefined ? (
+              <p className="t-small" data-dev-tokens="true">
+                Dev mode:{" "}
+                {view.tokens === 0
+                  ? "0 tokens used (cached or demo)."
+                  : `${view.tokens.toLocaleString("en-GB")} ${view.tokens === 1 ? "token" : "tokens"} used for this check.`}
+              </p>
+            ) : null}
           </section>
 
           {deleteToken || view.mediaDemo ? <div><button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button></div> : null}

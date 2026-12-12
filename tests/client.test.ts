@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { toPublic } from "../lib/public.ts";
+import type { Investigation } from "../lib/types.ts";
 import {
   clearHistory,
   getDeleteToken,
@@ -113,4 +116,23 @@ test("readHistory drops malformed entries but keeps valid ones", () => {
 test("readHistory returns an empty list when storage is unset", () => {
   storage.clear();
   expect(readHistory()).toEqual([]);
+});
+
+test("toPublic exposes tokens only in development mode and ReportView gates display on it", () => {
+  const inv: Investigation = {
+    id: "abcdefghijklmnopqrstuv",
+    createdAt: "2026-12-12T10:00:00.000Z",
+    status: "done",
+    step: "done",
+    input: { kind: "text", text: "Test claim" },
+    sha256: "a".repeat(64),
+    claims: [],
+    tokens: 1120,
+  };
+  expect(toPublic(inv, true).tokens).toBe(1120);
+  expect("tokens" in toPublic(inv, false)).toBe(false);
+
+  const src = readFileSync(new URL("../components/ReportView.tsx", import.meta.url), "utf8");
+  expect(src).toContain("!view.mediaDemo && view.tokens !== undefined");
+  expect(src).toContain('data-dev-tokens="true"');
 });
