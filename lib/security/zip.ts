@@ -68,8 +68,11 @@ export function isOfficeZip(b: Uint8Array): boolean {
 export function officeProperties(b: Uint8Array): string {
   const entries = listZip(b) ?? [];
   const wanted = new Set(["docProps/app.xml", "docProps/core.xml", "docProps/custom.xml"]);
+  // Each name is read once, at its first listing. A hostile file can list the same entry thousands
+  // of times; reading every copy would inflate hundreds of MB from one small upload.
+  const seen = new Set<string>();
   return entries
-    .filter((e) => wanted.has(e.name))
+    .filter((e) => wanted.has(e.name) && !seen.has(e.name) && seen.add(e.name))
     .map((e) => readEntry(b, e) ?? "")
     .join("\n");
 }
