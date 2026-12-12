@@ -304,6 +304,8 @@ Investigations return an ID immediately, and the page shows plain progress steps
 
 ## Roadmap
 
+What is left, in scope and out of scope, is in [`docs/roadmap.md`](docs/roadmap.md).
+
 **Core (build first)**
 
 -   [x] Scaffold app, tokens and kit
