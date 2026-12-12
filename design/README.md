@@ -4,12 +4,12 @@ The kit is three files: `tokens.css` (every raw value), `kit.css` (primitives bu
 
 ## Decisions
 
-- **One dark palette.** The references are dark and the mood is calm trust. A second palette is not needed for the hackathon. Contrast was measured: text 18:1, secondary text 7:1, control edges 3.45:1 on the surface.
-- **White primary action.** The action colour never doubles as a state colour. Dice's yellow would clash with the amber "Misleading" state.
-- **Pill buttons everywhere.** Both references use pills. Labels are plain text, so a pill always means "press".
-- **Type:** Inter (body, 400) and Inter Tight (all titles, 500), self-hosted variable WOFF2, Latin subset, OFL licence. Files in `public/fonts/`.
+- **One light palette.** Warm paper (`#f7f7f5`), white cards (`#ffffff`), navy ink (`#0f1b2d`), one green (`#15803d`), and one dark navy `.band` per page. Light only; there is no dark mode.
+- **Navy primary action.** Primary buttons use `#0f1b2d` with white text, so the action colour never doubles as an assessment state colour.
+- **Pill buttons everywhere.** Buttons use `999px` radius; assessment chips use a small `4px` radius, so a pill always means "press".
+- **Type:** Inter (body, 400) and Space Grotesk (all titles, 600), self-hosted variable WOFF2, Latin subset, OFL licence. Files in `public/fonts/` (`inter-latin-wght.woff2`, `space-grotesk-latin-wght.woff2`), preloaded in `app/layout.tsx`.
 - **Card text and button text are 1 px smaller than body** (15 against 16 on mobile). Card titles are smaller than section titles.
-- **Verdict is a glyph plus a word**, in `.verdict[data-label]`. Colour is never the only signal.
+- **Verdict is a glyph plus a word**, in `.verdict[data-label]` solid chips (amber and grey chips use navy text). Colour is never the only signal.
 - **Inline styles are forbidden.** The CSP has no `unsafe-inline` for styles in production.
 
 ## Tests

@@ -154,7 +154,7 @@ Security is part of the product and part of the pitch. The highlights below are 
 
 -   Three runtime dependencies to start (`next`, `react`, `react-dom`). Exact versions, committed `bun.lock`, `bun install --frozen-lockfile --ignore-scripts`, `bun audit` in CI.
 
-Short retention, a real "delete this report" action, and logs that never hold submission content complete the privacy story. See [`docs/threat-model.md`](docs/threat-model.md) once it exists.
+Short retention, a real "delete this report" action, and logs that never hold submission content complete the privacy story. See [`docs/threat-model.md`](docs/threat-model.md).
 
 ------------------------------------------------------------------------
 
@@ -173,7 +173,7 @@ AI calls cost money and add latency, and extra text in a prompt is extra attack 
 
 ## Design principles
 
-Typography, accessibility and ease of use matter more than feature count. Mobile first, dark, photo-led and calm. The full rules, scale and palette are in [`design.md`](design.md).
+Typography, accessibility and ease of use matter more than feature count. Mobile first, light, warm-paper and navy, and calm. The full rules, scale and palette are in [`design.md`](design.md).
 
 -   Small, consistent type scale. Straight titles, no italics. Tighter spacing on larger type.
 -   WCAG 2.2 AA at minimum, 44 px touch targets, full keyboard support.
@@ -204,25 +204,37 @@ Larger pieces from the original plan (a separate Python service, Supabase, Celer
 ## Repository structure
 
 ```text
-fakt/
+FAKT/
 ├── app/                    pages and route handlers
-│   ├── api/investigations/
-│   └── security/
-├── components/             small accessible components
+│   ├── api/
+│   │   ├── health/         GET health check
+│   │   ├── investigations/ POST create, GET status/report, DELETE with creator token
+│   │   ├── media/          POST screenshot inspection and HMAC receipt
+│   │   └── stats/          GET aggregate label counts
+│   ├── check/              claim submission page
+│   ├── history/            local dashboard and recent checks
+│   ├── method/             published source weights and rules
+│   ├── report/[id]/        evidence-linked report page
+│   ├── security/           live security headers and privacy page
+│   └── verify/             in-browser SHA-256 file verification
+├── components/             accessible UI components (plain CSS from kit.css)
 ├── lib/
-│   ├── pipeline/           extract, retrieve, compare, report
-│   ├── providers/          llm and search adapters (fetch only)
-│   ├── security/           ssrf, upload, sanitize, ratelimit
-│   └── store.ts
+│   ├── client/             local history, media demo helpers
+│   ├── facts/              curated reference facts registry
+│   ├── pipeline/           extract, html, rank, retrieve, compare, verify, weigh, signals, run
+│   ├── providers/          llm, search (fetch only), and fake offline fixtures
+│   ├── security/           ssrf, upload, body, headers, origin, ratelimit
+│   └── store.ts            Store interface and file-backed JSON store
 ├── design/                 tokens.css, kit.css, README.md
-├── docs/                   decisions.md, threat-model.md
+├── docs/                   decisions.md, demo-script.md, deploy.md, pitch.md, roadmap.md, threat-model.md
+├── public/fonts/           self-hosted Inter and Space Grotesk WOFF2 files
+├── scripts/                smoke-live.ts
+├── tests/                  unit and API tests (bun test)
 ├── AGENTS.md
 ├── design.md
 ├── .env.example
 └── README.md
 ```
-
-This is the planned layout and may shift as the build progresses.
 
 ------------------------------------------------------------------------
 
@@ -240,9 +252,9 @@ bun run dev
 
 The app runs at `http://localhost:3000`.
 
-For demos and tests without spending tokens or needing a network, set `PROVIDER_MODE=fake` to use built-in fixtures and a fake provider.
+For demos and tests without spending tokens or needing a network, `PROVIDER_MODE=fake` (the default) uses built-in fixtures and a fake provider.
 
-> These commands describe the intended setup. They will work once the app is scaffolded.
+For production deployment on a long-lived Node host, see [`docs/deploy.md`](docs/deploy.md).
 
 ------------------------------------------------------------------------
 
@@ -252,7 +264,7 @@ Create a `.env` file. Never commit real credentials.
 
 ```env
 APP_ENV=development
-PROVIDER_MODE=live            # live | fake
+PROVIDER_MODE=fake            # fake | live
 
 LLM_PROVIDER=openai-compatible
 LLM_BASE_URL=
@@ -269,6 +281,7 @@ MAX_INPUT_CHARS=4000
 DAILY_SPEND_CAP_TOKENS=200000
 MAX_UPLOAD_MB=10
 REPORT_RETENTION_DAYS=7
+TRUST_PROXY_HOPS=1           # proxies in front of the app that append x-forwarded-for
 ```
 
 See [`.env.example`](.env.example) for the authoritative list and defaults; the two files are kept in sync.
@@ -285,6 +298,7 @@ Keys are read on the server only. Never place a secret in a `NEXT_PUBLIC_` varia
   `GET`      `/api/investigations/{id}`    Status and report
   `DELETE`   `/api/investigations/{id}`    Delete a report and its data
   `POST`     `/api/media`                  Inspect a screenshot: content-sniff, strip metadata, fingerprint
+  `GET`      `/api/stats`                  Aggregate label counts
   `GET`      `/api/health`                 Health check (`{ ok, mode }`)
 
 Investigations return an ID immediately, and the page shows plain progress steps ("Reading your text", "Finding sources", "Comparing") while the work completes.

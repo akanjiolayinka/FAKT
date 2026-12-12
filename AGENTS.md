@@ -58,16 +58,29 @@ If this stack conflicts with the README (FastAPI, Supabase, Celery, shadcn), fol
 
 ```
 app/                  routes, pages, route handlers
-  api/investigations/ POST create, GET status and report
-  security/           the security page
+  api/health/         GET health check
+  api/investigations/ POST create, GET status/report, DELETE with creator token
+  api/media/          POST screenshot inspection and HMAC receipt
+  api/stats/          GET aggregate label counts
+  check/              claim submission page
+  history/            local dashboard and recent checks
+  method/             published source weights and rules
+  report/[id]/        evidence-linked report page
+  security/           live security headers and privacy page
+  verify/             in-browser SHA-256 file verification
 components/           small, accessible components (plain CSS classes from kit.css)
 lib/
-  pipeline/           extract.ts, retrieve.ts, compare.ts, report.ts
-  providers/          llm.ts, search.ts (fetch only)
-  security/           ssrf.ts, upload.ts, sanitize.ts, ratelimit.ts
-  store.ts            Store interface and one implementation
+  client/             history.ts, media-demo.ts, start.ts
+  facts/              registry.ts (curated reference facts)
+  pipeline/           extract.ts, html.ts, prompts.ts, rank.ts, retrieve.ts, compare.ts, verify.ts, weigh.ts, signals.ts, run.ts
+  providers/          llm.ts, search.ts (fetch only), fake.ts
+  security/           body.ts, headers.ts, origin.ts, ratelimit.ts, ssrf.ts, upload.ts
+  store.ts            Store interface and file-backed JSON implementation
 design/               tokens.css, kit.css, README.md (the kit)
-docs/                 decisions.md, threat-model.md
+docs/                 decisions.md, demo-script.md, deploy.md, pitch.md, roadmap.md, threat-model.md
+public/fonts/         self-hosted Inter and Space Grotesk WOFF2 files
+scripts/              smoke-live.ts
+tests/                unit and API tests (bun test)
 design.md             design rules (source of truth for the look)
 AGENTS.md
 ```
