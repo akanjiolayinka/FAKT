@@ -97,7 +97,7 @@ Mirror of the "Demo readiness checklist" in `AGENTS.md`, with how to verify each
 
 ## Live demo claims (PROVIDER_MODE=live, ELECTION_COUNTRY=nigeria)
 
-Verified live on 2026-12-12 against INEC's own pages. Re-run each one on the morning of the demo, because INEC can revise its calendar.
+Verified live on 2026-12-12 against INEC's own pages. On the morning of the demo, run `bun run facts:verify` (it re-checks every INEC fact word for word against the live pages) and re-run each claim, because INEC can revise its calendar.
 
 1. **Supported:** `The presidential election will hold on 16 January 2027` (Strong evidence, INEC calendar plus news)
 2. **Contradicted (the best story):** `INEC has fixed the 2027 presidential election for February 2027`. In February 2026 the news did report 20 February 2027. INEC's calendar now says 16 January 2027, and FAKT explains that the older reports are outdated.

@@ -11,7 +11,8 @@
     "test": "bun test",
     "check": "bun run typecheck && bun test",
     "demo:files": "bun scripts/demo-files.ts",
-    "smoke:live": "bun scripts/smoke-live.ts"
+    "smoke:live": "bun scripts/smoke-live.ts",
+    "facts:verify": "bun scripts/verify-facts.ts"
   },
   "dependencies": {
     "next": "16.4.6",
