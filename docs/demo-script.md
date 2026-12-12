@@ -4,8 +4,9 @@
 
 - **Target length:** 60 seconds
 - **Mode:** Live app or offline demo mode (`FakeLlm` and `FakeSearch` in `lib/providers/fake.ts`)
-- **Tokens per investigation:** TBD
-- **Cost per investigation:** TBD
+- **Tokens per investigation:** about 1,000–1,200 for a pasted message (2 model calls, 1 search per claim); about 3,000 for a news article link with 3 claims. Measured live on 2026-12-12 with Groq `openai/gpt-oss-20b`, `LLM_REASONING_EFFORT=low`.
+- **Cost per investigation:** under $0.0004 in model fees for a message, under $0.001 for an article. This is the upper bound if every token were billed at the output rate, using Groq's listed $0.075 per million input and $0.30 per million output tokens (third-party trackers, Oct 2026; confirm on groq.com/pricing). Tavily searches (1–3 per check) come out of the free monthly allowance.
+- **Time per investigation:** 2–3.5 s for a message, about 4.5 s for an article.
 
 ---
 
@@ -29,7 +30,7 @@ I tap Check. FAKT shows each step as it works: reading the claim, finding source
 
 ### 0:45 to 1:00 — Security Angle
 
-"And you can verify the tool itself. Every report shows the SHA-256 fingerprint of what you sent, and `/security` shows FAKT's live security headers and that it loads no third-party scripts. Each check uses about TBD tokens and costs TBD, so it stays fast and cheap to run."
+"And you can verify the tool itself. Every report shows the SHA-256 fingerprint of what you sent, and `/security` shows FAKT's live security headers and that it loads no third-party scripts. Each check uses about a thousand tokens and costs well under a tenth of a cent, so it stays fast and cheap to run."
 
 ---
 
@@ -89,7 +90,9 @@ Mirror of the "Demo readiness checklist" in `AGENTS.md`, with how to verify each
 - [ ] **No console errors, no third-party requests (check the network tab), `bun audit` clean at high severity.**
   - *How to verify:* Open browser DevTools (Console and Network tabs) while running a full check and visiting `/security`, confirm zero errors and only same-origin requests, and run `bun audit --audit-level=high`.
   - *Partially verified:* `bun audit --audit-level=high` reports no vulnerabilities across 62 packages. The browser console/network-tab half still needs an actual browser, not just curl.
-- [ ] **Tokens per investigation and cost per investigation are known and stated in the pitch.**
+- [x] **Tokens per investigation and cost per investigation are known and stated in the pitch.**
+  - *Verified 2026-12-12:* live runs of the three demo claims, one real claim and one news link (`bun run smoke:live`). See Overview.
+  - *Live-mode note:* the three demo claims below are written for **demo mode**. Live, they come back **Inconclusive**, because they name no country or election and the demo reference facts are not used outside demo mode. For a live demo, use real, public claims, e.g. "INEC has fixed the 2027 presidential election for February 2027" (returned Supported live). A live Contradicted example still needs choosing.
   - *How to verify:* Run a real investigation with the configured provider, read the logged token count, compute the cost, and replace `TBD` in this script with the measured numbers.
 - [ ] **A 60-second script exists: problem, paste, report, security angle.**
   - *How to verify:* Read this file aloud with a timer and confirm all four parts fit within 60 seconds.

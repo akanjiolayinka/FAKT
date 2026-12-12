@@ -27,3 +27,6 @@ Short records of choices that depart from the obvious or from the README.
 - **No result is a guarantee.** Strength stops at "Strong evidence"; there is no percentage or "certain" level, and every report, the dashboard and the copied summary say so.
 - **Rate-limit visitor key reads `x-forwarded-for` from the right.** Proxies append, so only the last `TRUST_PROXY_HOPS` entries (default 1) are ours; the left-most entry is whatever the client sent and let anyone rotate a fake address for a fresh bucket.
   Why: Next.js 16 has no `request.ip` and only fills the header from the socket when it is missing.
+- **Groq with `openai/gpt-oss-20b` for both model calls, `LLM_REASONING_EFFORT=low`.** Cheapest capable model available; about 1,100 tokens and 2–3 s per check. Without a low effort the reasoning used the whole 300-token extract cap on article links and returned nothing.
+  Why: the effort setting is optional and only sent when set, so other providers are unaffected.
+- **A provider 429 is shown as "busy, try again in a minute", not a generic error.** Free-tier per-minute limits are expected under load and are not the person's fault.
