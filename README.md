@@ -271,6 +271,7 @@ LLM_BASE_URL=
 LLM_API_KEY=
 LLM_MODEL_EXTRACT=            # small, cheap model
 LLM_MODEL_COMPARE=
+LLM_REASONING_EFFORT=         # optional: low, medium or high, for reasoning models (e.g. gpt-oss on Groq)
 
 SEARCH_PROVIDER=tavily
 SEARCH_API_KEY=
