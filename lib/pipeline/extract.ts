@@ -36,8 +36,12 @@ export async function extractClaims(
   maxClaims: number,
   usage: Usage,
   investigationId?: string,
+  context: { country?: string; today?: string } = {},
 ): Promise<ExtractResult> {
-  const system = EXTRACT_SYSTEM.replace("{MAX}", String(maxClaims));
+  // Country and date go last so the stable instructions above stay cacheable.
+  const place = context.country ? ` Context: elections in ${context.country.replace(/\b\w/g, (ch) => ch.toUpperCase())}.` : "";
+  const when = context.today ? `${place ? "" : " Context:"} Today is ${context.today}. Add a year to a query only if the message gives one.` : "";
+  const system = EXTRACT_SYSTEM.replace("{MAX}", String(maxClaims)).replace("{CONTEXT}", place || when ? `\n${(place + when).trim()}` : "");
   for (let attempt = 0; attempt < 2; attempt++) {
     const t0 = performance.now();
     const res = await llm.complete({ model, system, user: wrapData(text), maxTokens: 300 });

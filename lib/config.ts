@@ -4,6 +4,12 @@ function effort(): (typeof EFFORTS)[number] | undefined {
   return EFFORTS.find((e) => e === raw);
 }
 
+/** Lowercase country name for search preference and prompt context, e.g. "nigeria". Letters and spaces only. */
+function country(): string | undefined {
+  const raw = process.env.ELECTION_COUNTRY?.trim().toLowerCase() ?? "";
+  return /^[a-z][a-z ]{1,39}$/.test(raw) ? raw : undefined;
+}
+
 function int(name: string, fallback: number): number {
   const raw = process.env[name];
   const n = raw === undefined || raw === "" ? NaN : Number(raw);
@@ -21,6 +27,7 @@ export function getConfig() {
     modelCompare: process.env.LLM_MODEL_COMPARE ?? "",
     /** Optional; only for reasoning models that accept `reasoning_effort` (e.g. gpt-oss on Groq). */
     reasoningEffort: effort(),
+    electionCountry: country(),
     searchApiKey: process.env.SEARCH_API_KEY ?? "",
     maxClaims: int("MAX_CLAIMS", 3),
     maxSourcesPerClaim: int("MAX_SOURCES_PER_CLAIM", 4),

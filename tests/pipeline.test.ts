@@ -251,3 +251,29 @@ test("a provider rate limit (429) shows the calm busy message, not a generic err
   const inv2 = await check("Polling day has been moved to Friday, share with everyone", deps({ llm: other }));
   expect(inv2.error).toBe("Something went wrong while checking this. Please try again.");
 });
+
+test("the compare prompt marks curated official facts so newer official positions can outrank old reports", async () => {
+  const { compareEvidence } = await import("../lib/pipeline/compare.ts");
+  const { COMPARE_SYSTEM } = await import("../lib/pipeline/prompts.ts");
+  let seen = "";
+  const llm = { complete: async (r: { user: string }) => { seen = r.user; return { text: "{}", tokens: 1 }; } };
+  const c: Claim[] = [{ id: "c1", text: "Election moved to February", query: "q" }];
+  await compareEvidence(llm as never, "m", c, [
+    { ref: "e1", claimId: "c1", source: "Some News", url: "https://news.example/a", date: "2026-02-13", excerpt: "Set for February.", stance: "context", authority: 2 },
+    { ref: "e2", claimId: "c1", source: "INEC", url: "https://inecnigeria.org/elections/calendar", date: "2026-12-12", excerpt: "January 16, 2027", stance: "context", authority: 5, reference: true },
+  ], { tokens: 0 });
+  expect(seen).toContain("[e2] OFFICIAL REFERENCE, INEC (checked 2026-12-12): January 16, 2027");
+  expect(seen).toContain("[e1] Some News (2026-02-13): Set for February.");
+  expect(COMPARE_SYSTEM).toContain("OFFICIAL REFERENCE");
+});
+
+test("the extract prompt carries the election country and today's date when given", async () => {
+  const { extractClaims } = await import("../lib/pipeline/extract.ts");
+  const systems: string[] = [];
+  const llm = { complete: async (r: { system: string }) => { systems.push(r.system); return { text: '{"c":[]}', tokens: 1 }; } };
+  await extractClaims(llm as never, "m", "text", 3, { tokens: 0 }, "id", { country: "nigeria", today: "2026-12-12" });
+  expect(systems[0]).toContain("Context: elections in Nigeria. Today is 2026-12-12.");
+  await extractClaims(llm as never, "m", "text", 3, { tokens: 0 }, "id");
+  expect(systems[1]).not.toContain("Context:");
+  expect(systems[1]).not.toContain("{CONTEXT}");
+});

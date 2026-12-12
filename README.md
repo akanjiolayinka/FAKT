@@ -275,6 +275,7 @@ LLM_REASONING_EFFORT=         # optional: low, medium or high, for reasoning mod
 
 SEARCH_PROVIDER=tavily
 SEARCH_API_KEY=
+ELECTION_COUNTRY=nigeria       # optional: search preference and prompt context
 
 MAX_CLAIMS=3
 MAX_SOURCES_PER_CLAIM=4

@@ -126,7 +126,10 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
       if (text.length < 20) return fail("We could not find readable text on that page.", "empty_page");
     }
 
-    const extracted = await extractClaims(deps.llm, deps.cfg.modelExtract, text, deps.cfg.maxClaims, usage, id);
+    const extracted = await extractClaims(deps.llm, deps.cfg.modelExtract, text, deps.cfg.maxClaims, usage, id, {
+      country: deps.cfg.electionCountry,
+      today: new Date().toISOString().slice(0, 10),
+    });
     chargeNewTokens();
     inv.claims = extracted.claims;
     if (extracted.claims.length === 0) {

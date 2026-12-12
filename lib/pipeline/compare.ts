@@ -11,7 +11,11 @@ function evidenceBlock(claims: Claim[], retrieved: Retrieved[]): string {
     .map((c) => {
       const rows = retrieved
         .filter((r) => r.claimId === c.id)
-        .map((r) => `[${r.ref}] ${r.source}${r.date ? ` (${r.date})` : ""}: ${r.excerpt}`)
+        .map((r) =>
+          r.reference
+            ? `[${r.ref}] OFFICIAL REFERENCE, ${r.source} (checked ${r.date}): ${r.excerpt}`
+            : `[${r.ref}] ${r.source}${r.date ? ` (${r.date})` : ""}: ${r.excerpt}`,
+        )
         .join("\n");
       return `{${c.id}} ${c.text}\n${rows || "(no sources found)"}`;
     })

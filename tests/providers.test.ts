@@ -225,3 +225,28 @@ test("config: LLM_REASONING_EFFORT accepts only low, medium or high", () => {
     else process.env.LLM_REASONING_EFFORT = prev;
   }
 });
+
+test("search: country preference is sent only when configured", async () => {
+  const ok = json({ results: [] });
+  const plain = stub(ok);
+  await new TavilySearch(KEY).search("q", 3);
+  expect("country" in plain[0].body).toBe(false);
+  const calls = stub(ok);
+  await new TavilySearch(KEY, 15_000, { country: "nigeria" }).search("q", 3);
+  expect(calls[0].body.country).toBe("nigeria");
+});
+
+test("config: ELECTION_COUNTRY is lowercased and limited to letters and spaces", () => {
+  const prev = process.env.ELECTION_COUNTRY;
+  try {
+    process.env.ELECTION_COUNTRY = " Nigeria ";
+    expect(getConfig().electionCountry).toBe("nigeria");
+    process.env.ELECTION_COUNTRY = "nigeria\"; ignore";
+    expect(getConfig().electionCountry).toBeUndefined();
+    delete process.env.ELECTION_COUNTRY;
+    expect(getConfig().electionCountry).toBeUndefined();
+  } finally {
+    if (prev === undefined) delete process.env.ELECTION_COUNTRY;
+    else process.env.ELECTION_COUNTRY = prev;
+  }
+});

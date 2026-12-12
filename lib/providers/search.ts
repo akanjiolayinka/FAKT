@@ -32,6 +32,7 @@ export class TavilySearch implements SearchProvider {
   constructor(
     private apiKey: string,
     private timeoutMs = 15_000,
+    private opts: { country?: string } = {},
   ) {}
 
   async search(query: string, limit: number): Promise<SearchHit[]> {
@@ -46,6 +47,7 @@ export class TavilySearch implements SearchProvider {
           search_depth: "basic",
           include_answer: false,
           include_published_date: true,
+          ...(this.opts.country ? { country: this.opts.country } : {}),
         }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });

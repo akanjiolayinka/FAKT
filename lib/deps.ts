@@ -48,8 +48,9 @@ export function liveProviders(cfg: Config): Pick<Deps, "llm" | "search" | "fetch
     g.__faktLlm = { key: llmCacheKey, client: new OpenAiCompatibleLlm(baseUrl, llmKey, 30_000, { reasoningEffort: cfg.reasoningEffort }) };
   }
   const searchKey = cfg.searchApiKey.trim();
-  if (!g.__faktSearch || g.__faktSearch.key !== searchKey) {
-    g.__faktSearch = { key: searchKey, client: new TavilySearch(searchKey) };
+  const searchCacheKey = `${searchKey}\0${cfg.electionCountry ?? ""}`;
+  if (!g.__faktSearch || g.__faktSearch.key !== searchCacheKey) {
+    g.__faktSearch = { key: searchCacheKey, client: new TavilySearch(searchKey, 15_000, { country: cfg.electionCountry }) };
   }
   return {
     llm: g.__faktLlm.client,
