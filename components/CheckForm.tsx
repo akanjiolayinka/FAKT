@@ -6,7 +6,7 @@ import { IconAlert, IconCheck, IconDot, IconRing } from "./Icons.tsx";
 import { ProvenanceCard } from "./ProvenanceCard.tsx";
 import { saveHistory } from "../lib/client/history.ts";
 import { saveMediaDemoRecord, type MediaDemoKind } from "../lib/client/media-demo.ts";
-import type { Media } from "../lib/types.ts";
+import { RECORDING_TYPES, type Media, type RecordingType } from "../lib/types.ts";
 
 const EXAMPLES = [
   "Voter registration closes on 30 June at 5pm. Share with everyone!",
@@ -20,6 +20,21 @@ const ATTACH_TIMEOUT_MS = 15_000;
 const MEDIA_DEMO_DURATION_MS = 35_000;
 const MEDIA_STEP_INTERVAL_MS = 4_500;
 const MEDIA_CAPTION_MAX_CHARS = 500;
+
+const ATTACH_ACCEPT =
+  "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,audio/mp4,audio/x-m4a,video/webm,audio/webm,audio/ogg,audio/wav,.opus";
+
+function isRecordingMedia(media: Media): boolean {
+  return RECORDING_TYPES.includes(media.type as RecordingType);
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+  const mins = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  if (rem === 0) return `${mins} ${mins === 1 ? "minute" : "minutes"}`;
+  return `${mins} min ${rem} s`;
+}
 
 function timeoutMessage(e: unknown, fallback: string): string {
   return e instanceof DOMException && e.name === "TimeoutError" ? "That took too long. Please try again." : fallback;
@@ -92,9 +107,16 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
       if (!res.ok || !data.sha256 || !data.receipt) {
         setMedia(null);
         setMediaReceipt("");
-        setMediaError(data.error ?? "We could not read that image.");
+        setMediaError(data.error ?? "We could not read that file.");
       } else {
-        setMedia({ type: data.type!, sha256: data.sha256, cleanedSha256: data.cleanedSha256!, removed: data.removed ?? [], ...(data.provenance ? { provenance: data.provenance } : {}) });
+        setMedia({
+          type: data.type!,
+          sha256: data.sha256,
+          cleanedSha256: data.cleanedSha256!,
+          removed: data.removed ?? [],
+          ...(data.provenance ? { provenance: data.provenance } : {}),
+          ...(data.durationSeconds !== undefined ? { durationSeconds: data.durationSeconds } : {}),
+        });
         setMediaReceipt(data.receipt);
         setMediaName(file.name.slice(0, 80));
       }
@@ -219,31 +241,54 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
 
           {mode === "text" ? (
             <div className="field">
-              <label className="label" htmlFor="shot">Add a screenshot (optional)</label>
+              <label className="label" htmlFor="shot">Add a screenshot or short recording (optional)</label>
               <input
                 id="shot"
                 ref={fileRef}
                 className="input"
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept={ATTACH_ACCEPT}
                 aria-describedby="shot-help shot-status"
                 onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }}
               />
               <p id="shot-help" className="help">
-                We read the image&apos;s tags for signs of AI, remove hidden data such as location, and record a fingerprint. We do not keep the image. FAKT checks words,
-                so paste the text from the image above. To check audio, video or a PDF, use <a className="link" href="/authenticity">the file check</a>.
+                Images (JPEG, PNG, WebP): we read origin tags, remove hidden data such as location, and record a fingerprint.
+                Short recordings (MP4, MOV, M4A, WebM, OGG, WAV, up to 3 minutes and 25 MB): tags checked, fingerprinted and discarded; the sound and picture were not examined.
+                FAKT checks words, so paste the claim or transcript above. To check a file on its own, use <a className="link" href="/authenticity">the file check</a>.
               </p>
               <div id="shot-status" role="status" aria-live="polite" className="stack">
-                {mediaBusy ? <p className="t-secondary">Checking the image&hellip;</p> : null}
+                {mediaBusy ? <p className="t-secondary">Checking the file&hellip;</p> : null}
                 {mediaError ? <p className="error-text"><IconAlert size={18} /> <span>{mediaError}</span></p> : null}
                 {media ? (
                   <div className="callout">
                     <IconCheck size={20} />
                     <div className="stack">
-                      <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
+                      {isRecordingMedia(media) ? (
+                        <p>
+                          {mediaName || "Recording"} added ({media.type.toUpperCase()}
+                          {media.durationSeconds !== undefined ? `, ${formatDuration(media.durationSeconds)}` : ""}).
+                          {" "}Tags checked, fingerprinted and discarded; the sound and picture were not examined.
+                        </p>
+                      ) : (
+                        <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
+                      )}
                       <p className="t-mono">{media.sha256}</p>
-                      {media.provenance ? <ProvenanceCard provenance={media.provenance} id="attached" heading="Origin tags in this image" /> : null}
-                      <div><button type="button" className="btn btn-secondary" onClick={() => { setMedia(null); setMediaReceipt(""); fileRef.current?.focus(); }}>Remove image</button></div>
+                      {media.provenance ? (
+                        <ProvenanceCard
+                          provenance={media.provenance}
+                          id="attached"
+                          heading={isRecordingMedia(media) ? "Origin tags in this recording" : "Origin tags in this image"}
+                        />
+                      ) : null}
+                      <div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => { setMedia(null); setMediaReceipt(""); fileRef.current?.focus(); }}
+                        >
+                          {isRecordingMedia(media) ? "Remove recording" : "Remove image"}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : null}

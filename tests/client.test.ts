@@ -136,3 +136,15 @@ test("toPublic exposes tokens only in development mode and ReportView gates disp
   expect(src).toContain("!view.mediaDemo && view.tokens !== undefined");
   expect(src).toContain('data-dev-tokens="true"');
 });
+
+test("CheckForm and ReportView preserve recording durationSeconds and use honest recording wording", () => {
+  const checkSrc = readFileSync(new URL("../components/CheckForm.tsx", import.meta.url), "utf8");
+  expect(checkSrc).toContain("durationSeconds: data.durationSeconds");
+  expect(checkSrc).toContain("audio/ogg,audio/wav,.opus");
+  expect(checkSrc.toLowerCase()).toContain("tags checked, fingerprinted and discarded; the sound and picture were not examined");
+
+  const reportSrc = readFileSync(new URL("../components/ReportView.tsx", import.meta.url), "utf8");
+  expect(reportSrc).toContain("RECORDING_TYPES.includes");
+  expect(reportSrc).toContain("Attached recording");
+  expect(reportSrc.toLowerCase()).toContain("tags checked, fingerprinted and discarded; the sound and picture were not examined");
+});

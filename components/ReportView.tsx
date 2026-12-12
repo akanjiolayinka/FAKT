@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LABELS, type Claim, type Media, type Report, type Status, type Step } from "../lib/types.ts";
+import { LABELS, RECORDING_TYPES, type Claim, type Media, type RecordingType, type Report, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
 import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
 import { ProvenanceCard } from "./ProvenanceCard.tsx";
@@ -38,6 +38,18 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 function timeoutMessage(e: unknown, fallback: string): string {
   return e instanceof DOMException && e.name === "TimeoutError" ? "That took too long. Please try again." : fallback;
+}
+
+function isRecordingMedia(media: Media): boolean {
+  return RECORDING_TYPES.includes(media.type as RecordingType);
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+  const mins = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  if (rem === 0) return `${mins} ${mins === 1 ? "minute" : "minutes"}`;
+  return `${mins} min ${rem} s`;
 }
 
 function formatFileSize(bytes: number) {
@@ -448,15 +460,37 @@ export function ReportView({ id }: { id: string }) {
               </p>
             ) : view.input.media ? (
               <div className="stack">
-                {view.input.media.provenance ? <ProvenanceCard provenance={view.input.media.provenance} id="report-media" heading="Origin tags in the attached image" /> : null}
-                <p className="t-small">Attached image (SHA-256, as received)</p>
-                <p className="t-mono">{view.input.media.sha256}</p>
-                <p className="t-secondary">
-                  {view.input.media.removed.length
-                    ? `Hidden data removed: ${view.input.media.removed.join(", ").toLowerCase()}.`
-                    : "No hidden data was found."}{" "}
-                  The image was not stored. FAKT checked the words you pasted, not the picture, and makes no claim about whether the image is genuine.
-                </p>
+                {view.input.media.provenance ? (
+                  <ProvenanceCard
+                    provenance={view.input.media.provenance}
+                    id="report-media"
+                    heading={isRecordingMedia(view.input.media) ? "Origin tags in the attached recording" : "Origin tags in the attached image"}
+                  />
+                ) : null}
+                {isRecordingMedia(view.input.media) ? (
+                  <>
+                    <p className="t-small">
+                      Attached recording ({view.input.media.type.toUpperCase()}
+                      {view.input.media.durationSeconds !== undefined ? `, ${formatDuration(view.input.media.durationSeconds)}` : ""}
+                      {" · "}SHA-256, as received)
+                    </p>
+                    <p className="t-mono">{view.input.media.sha256}</p>
+                    <p className="t-secondary">
+                      Tags checked, fingerprinted and discarded; the sound and picture were not examined. The recording was not stored, played, or analysed. FAKT checked the words you pasted, not the recording, and makes no claim about whether it is genuine.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="t-small">Attached image (SHA-256, as received)</p>
+                    <p className="t-mono">{view.input.media.sha256}</p>
+                    <p className="t-secondary">
+                      {view.input.media.removed.length
+                        ? `Hidden data removed: ${view.input.media.removed.join(", ").toLowerCase()}.`
+                        : "No hidden data was found."}{" "}
+                      The image was not stored. FAKT checked the words you pasted, not the picture, and makes no claim about whether the image is genuine.
+                    </p>
+                  </>
+                )}
                 <div><Link className="btn btn-secondary" href={`/verify?report=${encodeURIComponent(id)}`}>Verify a file against this report</Link></div>
               </div>
             ) : null}
