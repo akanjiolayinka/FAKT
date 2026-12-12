@@ -29,6 +29,9 @@ export function getConfig() {
     reasoningEffort: effort(),
     electionCountry: country(),
     searchApiKey: process.env.SEARCH_API_KEY ?? "",
+    /** Optional Google Verify AI detector (images only, by Google allowlist). Server-side only. */
+    googleProjectId: process.env.GOOGLE_CLOUD_PROJECT_ID?.trim() ?? "",
+    googleServiceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "",
     maxClaims: int("MAX_CLAIMS", 3),
     maxSourcesPerClaim: int("MAX_SOURCES_PER_CLAIM", 4),
     maxInputChars: int("MAX_INPUT_CHARS", 4000),

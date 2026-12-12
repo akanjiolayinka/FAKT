@@ -58,7 +58,33 @@ export type Report = {
   signals?: Signal[];
 };
 
-export type Media = { type: "jpeg" | "png" | "webp"; sha256: string; cleanedSha256: string; removed: string[] };
+/** Every file type FAKT can scan for AI markers. Identified by content, never by name. */
+export type FileType = "jpeg" | "png" | "webp" | "mp4" | "m4a" | "webm" | "mp3" | "wav" | "ogg" | "flac" | "pdf";
+export type FileKind = "image" | "audio" | "video" | "document";
+
+/** One clue found in a file. Clues are indicators, never proof either way. */
+export type FindingKind = "credentials" | "ai-declared" | "ai-tool" | "settings" | "camera" | "external";
+export type FindingStrength = "strong" | "moderate" | "info";
+export type Finding = { id: string; kind: FindingKind; strength: FindingStrength; text: string };
+export type ExternalStatus = "off" | "done" | "failed" | "unsupported" | "unavailable";
+export type ProvenanceVerdict = "ai_markers" | "credentials_only" | "none_found";
+
+export type Provenance = {
+  verdict: ProvenanceVerdict;
+  findings: Finding[];
+  externalStatus: ExternalStatus;
+  /** Model version reported by the external detector, when it ran. */
+  externalModel?: string;
+};
+
+export type Media = {
+  type: "jpeg" | "png" | "webp";
+  sha256: string;
+  cleanedSha256: string;
+  removed: string[];
+  /** Read from the file before hidden data was removed. Covered by the signed receipt. */
+  provenance?: Provenance;
+};
 export type Input = { kind: "text" | "url"; text?: string; url?: string; truncated?: boolean; media?: Media };
 
 export type Investigation = {

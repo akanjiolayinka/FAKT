@@ -4,6 +4,7 @@ import { getMediaLimiter } from "../../../lib/deps.ts";
 import { clientKey } from "../../../lib/security/ratelimit.ts";
 import { sameOrigin } from "../../../lib/security/origin.ts";
 import { inspectImage, signMediaReceipt, UploadError } from "../../../lib/security/upload.ts";
+import { scanProvenance } from "../../../lib/security/provenance.ts";
 import { BodyTooLargeError, readBodyWithLimit } from "../../../lib/security/body.ts";
 import { NO_STORE } from "../../../lib/public.ts";
 
@@ -31,7 +32,9 @@ export async function POST(request: Request) {
   }
   try {
     const r = inspectImage(buf, max);
-    const media = { type: r.type, sha256: r.sha256, cleanedSha256: r.cleanedSha256, removed: r.removed };
+    // Read the tags before hidden data is removed: the cleaned copy no longer carries them.
+    const provenance = scanProvenance(buf, r.type);
+    const media = { type: r.type, sha256: r.sha256, cleanedSha256: r.cleanedSha256, removed: r.removed, provenance };
     return NextResponse.json({ ...media, bytes: r.bytes, receipt: signMediaReceipt(media) }, { headers: NO_STORE });
   } catch (e) {
     return fail(e instanceof UploadError ? e.message : "We could not read that image.", 400);

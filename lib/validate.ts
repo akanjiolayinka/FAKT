@@ -1,5 +1,6 @@
 import type { Input, Media } from "./types.ts";
 import { isAllowedRemovedLabel, verifyMediaReceipt } from "./security/upload.ts";
+import { parseProvenance } from "./security/provenance.ts";
 
 export class ValidationError extends Error {}
 
@@ -19,18 +20,21 @@ function parseMedia(v: unknown, receipt: unknown, requireReceipt: boolean): Medi
   const ok =
     typeof m === "object" &&
     !Array.isArray(m) &&
-    Object.keys(m).every((k) => ["type", "sha256", "cleanedSha256", "removed"].includes(k)) &&
+    Object.keys(m).every((k) => ["type", "sha256", "cleanedSha256", "removed", "provenance"].includes(k)) &&
     (m.type === "jpeg" || m.type === "png" || m.type === "webp") &&
     typeof m.sha256 === "string" && HEX64.test(m.sha256) &&
     typeof m.cleanedSha256 === "string" && HEX64.test(m.cleanedSha256) &&
     Array.isArray(m.removed) && m.removed.length <= 8 &&
     m.removed.every((r) => typeof r === "string" && isAllowedRemovedLabel(r));
   if (!ok) throw new ValidationError("The attached image details do not look right. Try attaching it again.");
+  const provenance = m.provenance === undefined ? undefined : parseProvenance(m.provenance);
+  if (provenance === null) throw new ValidationError("The attached image details do not look right. Try attaching it again.");
   const media: Media = {
     type: m.type as Media["type"],
     sha256: m.sha256 as string,
     cleanedSha256: m.cleanedSha256 as string,
     removed: m.removed as string[],
+    ...(provenance ? { provenance } : {}),
   };
   if (receipt !== undefined && receipt !== null) {
     if (typeof receipt !== "string" || !verifyMediaReceipt(media, receipt)) {

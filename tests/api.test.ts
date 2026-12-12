@@ -172,14 +172,15 @@ test("POST /api/media issues a receipt that POST /api/investigations then accept
     }),
   );
   expect(mediaRes.status).toBe(200);
-  const media = (await mediaRes.json()) as { type: string; sha256: string; cleanedSha256: string; removed: string[]; receipt: string };
+  const media = (await mediaRes.json()) as { type: string; sha256: string; cleanedSha256: string; removed: string[]; provenance: { verdict: string }; receipt: string };
+  expect(media.provenance.verdict).toBe("none_found");
   expect(media.receipt.length).toBeGreaterThan(10);
 
   const res = await createInvestigationRoute(
     postJson({
       kind: "text",
       text: "This claim has a verified screenshot attached for testing purposes.",
-      media: { type: media.type, sha256: media.sha256, cleanedSha256: media.cleanedSha256, removed: media.removed },
+      media: { type: media.type, sha256: media.sha256, cleanedSha256: media.cleanedSha256, removed: media.removed, provenance: media.provenance },
       mediaReceipt: media.receipt,
     }),
   );

@@ -1,6 +1,7 @@
 import { getConfig, type Config } from "./config.ts";
 import { OpenAiCompatibleLlm } from "./providers/llm.ts";
 import { TavilySearch } from "./providers/search.ts";
+import { GoogleVerifyAi, parseServiceAccount } from "./providers/verifyai.ts";
 import { FakeLlm, FakeSearch, fakeFetchPage } from "./providers/fake.ts";
 import { RateLimiter, SpendCap } from "./security/ratelimit.ts";
 import { safeFetchText } from "./security/ssrf.ts";
@@ -19,6 +20,7 @@ const g = globalThis as unknown as {
   __faktCap?: SpendCap;
   __faktLlm?: CachedLlm;
   __faktSearch?: CachedSearch;
+  __faktDetector?: { key: string; client: GoogleVerifyAi };
 };
 
 export function getLimiter(): RateLimiter {
@@ -73,4 +75,18 @@ export function getDeps(): Deps {
     cap: g.__faktCap,
     demo: false,
   };
+}
+
+/**
+ * The optional external AI-image detector. Null when it is not configured or in demo mode, so a
+ * file never leaves the server unless someone has set it up and the visitor asks for it.
+ */
+export function getDetector(cfg: Config = getConfig()): GoogleVerifyAi | null {
+  if (cfg.mode !== "live" || !cfg.googleProjectId || !cfg.googleServiceAccountJson) return null;
+  const key = `${cfg.googleProjectId}\0${cfg.googleServiceAccountJson.length}`;
+  if (g.__faktDetector?.key === key) return g.__faktDetector.client;
+  const account = parseServiceAccount(cfg.googleServiceAccountJson);
+  if (!account) return null;
+  g.__faktDetector = { key, client: new GoogleVerifyAi(cfg.googleProjectId, account) };
+  return g.__faktDetector.client;
 }

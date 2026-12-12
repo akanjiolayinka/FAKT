@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Media } from "../types.ts";
+import { canonicalProvenance } from "./provenance.ts";
 
 export type MediaType = "jpeg" | "png" | "webp";
 export type Inspected = {
@@ -184,7 +185,8 @@ function receiptKey(): Buffer {
 }
 
 function receiptPayload(media: Media, expiresAt: number): string {
-  return [media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), String(expiresAt)].join("\n");
+  const provenance = media.provenance ? JSON.stringify(canonicalProvenance(media.provenance)) : "";
+  return [media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), provenance, String(expiresAt)].join("\n");
 }
 
 /** Signs inspected media metadata so POST /api/investigations can verify it came from POST /api/media. */
