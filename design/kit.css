@@ -2060,3 +2060,51 @@ time {
     border: var(--border-width) solid CanvasText;
   }
 }
+
+/* File origin check: what a file's own tags say about how it was made */
+.signal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-title);
+  font-weight: var(--weight-title);
+  font-size: var(--text-heading);
+  letter-spacing: var(--ls-heading);
+  line-height: var(--lh-heading);
+}
+.signal svg {
+  flex: none;
+}
+.signal[data-signal="ai_markers"] svg {
+  color: var(--warn);
+}
+.signal[data-signal="credentials_only"] svg {
+  color: var(--info);
+}
+.signal[data-signal="none_found"] svg {
+  color: var(--neutral);
+}
+.signal-list {
+  display: grid;
+  gap: var(--space-3);
+}
+.signal-item {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--hairline);
+  font-size: var(--text-card);
+  line-height: var(--lh-card);
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+}
+.check-row input {
+  width: var(--space-5);
+  height: var(--space-5);
+  flex: none;
+  accent-color: var(--action);
+}

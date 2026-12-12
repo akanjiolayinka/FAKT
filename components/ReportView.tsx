@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { LABELS, type Claim, type Media, type Report, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
 import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
+import { ProvenanceCard } from "./ProvenanceCard.tsx";
 import { deleteMediaDemoRecord, readMediaDemoReport, type MediaDemoRecord } from "../lib/client/media-demo.ts";
 import { BalanceBar, GuaranteeNote, StrengthMeter, STRENGTH_WORD, TierTag } from "./Weighing.tsx";
 
@@ -447,6 +448,7 @@ export function ReportView({ id }: { id: string }) {
               </p>
             ) : view.input.media ? (
               <div className="stack">
+                {view.input.media.provenance ? <ProvenanceCard provenance={view.input.media.provenance} id="report-media" heading="Origin tags in the attached image" /> : null}
                 <p className="t-small">Attached image (SHA-256, as received)</p>
                 <p className="t-mono">{view.input.media.sha256}</p>
                 <p className="t-secondary">

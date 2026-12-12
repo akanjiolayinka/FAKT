@@ -10,6 +10,7 @@ const PRACTICES = [
   { title: "Nothing loads from other sites", body: "No trackers, ads, analytics or outside fonts. Our content security policy blocks every outside origin, so a compromised third party cannot run code here." },
   { title: "Links are checked before we open them", body: "We only open public web pages. Private, internal and cloud-metadata addresses are blocked, redirects are re-checked, and downloads are limited in size and time." },
   { title: "Files are cleaned and fingerprinted", body: "Uploads are identified by their content, not their name. Hidden data such as GPS location is removed. Every submission gets a SHA-256 fingerprint so a report can be matched to the exact file later." },
+  { title: "AI marks are read, not guessed", body: "Files are scanned in memory for AI tags and Content Credentials, then discarded. Tags are clues, never proof, and a file only goes to Google's AI-image detector if the server is set up for it and you tick the box." },
   { title: "Every source is real", body: "A source only appears in a report if we actually retrieved it. If the AI cites something we did not find, it is dropped. Pages we read are treated as data, never as instructions." },
   { title: "Reports are private by default", body: "Report links are long and random. You can delete a report at any time and it is removed from our server." },
   { title: "We keep very little", body: "No account is needed. Logs hold timings and error codes, never what you submitted." },

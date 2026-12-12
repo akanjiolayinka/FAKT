@@ -46,3 +46,6 @@ Thumbs.db
 
 # agent coordination (local only, shared by Claude and Antigravity in this checkout)
 .agents/
+
+# synthetic demo files made by bun run demo:files
+demo-files/

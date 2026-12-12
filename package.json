@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "check": "bun run typecheck && bun test",
+    "demo:files": "bun scripts/demo-files.ts",
     "smoke:live": "bun scripts/smoke-live.ts"
   },
   "dependencies": {

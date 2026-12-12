@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconAlert, IconCheck, IconDot, IconRing } from "./Icons.tsx";
+import { ProvenanceCard } from "./ProvenanceCard.tsx";
 import { saveHistory } from "../lib/client/history.ts";
 import { saveMediaDemoRecord, type MediaDemoKind } from "../lib/client/media-demo.ts";
 import type { Media } from "../lib/types.ts";
@@ -93,7 +94,7 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
         setMediaReceipt("");
         setMediaError(data.error ?? "We could not read that image.");
       } else {
-        setMedia({ type: data.type!, sha256: data.sha256, cleanedSha256: data.cleanedSha256!, removed: data.removed ?? [] });
+        setMedia({ type: data.type!, sha256: data.sha256, cleanedSha256: data.cleanedSha256!, removed: data.removed ?? [], ...(data.provenance ? { provenance: data.provenance } : {}) });
         setMediaReceipt(data.receipt);
         setMediaName(file.name.slice(0, 80));
       }
@@ -229,8 +230,8 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
                 onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }}
               />
               <p id="shot-help" className="help">
-                We remove hidden data such as location, then record a fingerprint. We do not keep the image. FAKT checks words,
-                so paste the text from the image above.
+                We read the image&apos;s tags for signs of AI, remove hidden data such as location, and record a fingerprint. We do not keep the image. FAKT checks words,
+                so paste the text from the image above. To check audio, video or a PDF, use <a className="link" href="/authenticity">the file check</a>.
               </p>
               <div id="shot-status" role="status" aria-live="polite" className="stack">
                 {mediaBusy ? <p className="t-secondary">Checking the image&hellip;</p> : null}
@@ -241,6 +242,7 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
                     <div className="stack">
                       <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
                       <p className="t-mono">{media.sha256}</p>
+                      {media.provenance ? <ProvenanceCard provenance={media.provenance} id="attached" heading="Origin tags in this image" /> : null}
                       <div><button type="button" className="btn btn-secondary" onClick={() => { setMedia(null); setMediaReceipt(""); fileRef.current?.focus(); }}>Remove image</button></div>
                     </div>
                   </div>
