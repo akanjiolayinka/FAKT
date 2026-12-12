@@ -2,7 +2,7 @@
 
 Use this text for judges, forms and slides. Every statement below matches code in this repository at the date shown. Statements about the future are marked **Next**. If the build changes, update this file in the same commit.
 
-Last checked against the code: 2026-12-12.
+Last checked against the code: 2026-12-12 (after the file check, recordings and the larger compare model).
 
 ---
 
@@ -17,7 +17,7 @@ Paste a message or a link. FAKT:
 1. **Finds the claims.** One AI call pulls out up to three checkable statements.
 2. **Gathers evidence.** A web search plus a small set of hand-checked official facts. Code ranks the sources by authority, with official electoral bodies first and social posts last.
 3. **Compares.** A second AI call reads the claim against the evidence.
-4. **Checks the AI.** Code drops any source or quote the AI cites that we did not actually retrieve. Code then weighs the evidence (type of source, how recent it is, whether sources are independent) and lowers the label if the evidence is too thin to support it.
+4. **Checks the AI.** Code drops any source or quote the AI cites that we did not actually retrieve. Code then weighs the evidence (type of source, how recent it is, whether sources are independent) and lowers the label if the evidence is too thin to support it, or if the label does not fit what the sources say.
 5. **Explains.** The answer first, then two to four plain sentences, then the sources with excerpts, dates and links, then what FAKT could not check.
 
 The answer is one of five labels: **Supported by Evidence**, **Contradicted by Evidence**, **Misleading / Missing Context**, **Inconclusive**, **Under Review**. Each is a word plus a symbol, never colour alone. "Inconclusive" is a respected answer, not a failure.
@@ -33,13 +33,15 @@ The answer is one of five labels: **Supported by Evidence**, **Contradicted by E
 
 - **Shows its working.** Not a bare true or false. Every report links to sources you can open, and shows each source's weight and why the label holds. How the weighing works is published on `/method`.
 - **The AI is checked by code.** It cannot invent a citation, because citations we didn't retrieve are dropped. It cannot overstate a result, because code lowers labels the evidence can't carry. There is no truth percentage and never "certain".
-- **Secure by design, and it shows.** A strict content security policy, no third-party scripts or trackers, an SSRF guard on every link, rate limits and a daily spend cap, and only three runtime dependencies. `/security` shows the real headers live.
-- **Provable integrity.** Every submission gets a SHA-256 fingerprint. Screenshots are checked by their content, have location and camera metadata removed, and are discarded. `/verify` lets anyone check that a file matches a report.
-- **Cheap and predictable.** At most two AI calls per check, with hard limits on input, claims, sources and excerpt length. Identical checks are cached. *Tokens and cost per check: measured in `docs/demo-script.md`.*
+- **Secure by design, and it shows.** A strict content security policy, no third-party scripts or trackers in the browser, an SSRF guard on every link, rate limits and a daily spend cap, and only three runtime dependencies. `/security` shows the real headers live.
+- **Provable integrity.** Every submission gets a SHA-256 fingerprint. Screenshots are checked by their content, have location and camera metadata removed, and are discarded. Short recordings (voice notes, clips up to 3 minutes) are fingerprinted and discarded. `/verify` lets anyone check that a file matches a report.
+- **Reads AI marks in files.** The file check (`/authenticity`) scans images, audio, video, PDF and Office files for AI tags and Content Credentials (C2PA) in memory. Findings are clues, never a verdict, and a clean result never says a file is real. Optionally, and only if the person ticks the box, an image is sent to Google's AI-image detector.
+- **Cheap and predictable.** At most two AI calls per check, with hard limits on input, claims, sources and excerpt length. Identical checks are cached. About 1,200 tokens and under a tenth of a US cent per message check, measured live (`docs/demo-script.md`).
 
 ## Honest limits (say these before a judge asks)
 
-- **Text and links are checked. Images are fingerprinted and cleaned, not analysed.** The video and document tabs are labelled demonstrations with sample sources. **Next:** text from screenshots, audio transcripts, video keyframes, and a search for earlier copies of an image. These will give indicators, never a "fake" verdict from one score.
+- **Claims are checked from text and links. Files are scanned for AI tags, not analysed for manipulation.** Nothing listens to a recording or looks at the pixels; FAKT reads the tags a file carries. Tags can be removed, so "no AI marks found" is not proof that a file is real. **Next:** text from screenshots, audio transcripts, video keyframes, and a search for earlier copies of an image. These will give indicators, never a "fake" verdict from one score.
+- **The optional Google check sends the image to Google.** It is off unless the server is set up for it and the person ticks the box. Everything else stays on our server.
 - **Evidence comes from search snippets plus a small set of curated facts.** **Next:** fetch full pages for the top sources, and grow a maintained official-facts dataset.
 - **Runs as one server.** Rate limits and the spend cap live in memory. **Next:** shared limits, a job queue and a hosted database. The code already keeps storage behind an interface to make that swap.
 - It is an investigative aid, not an authority, and not affiliated with INEC.
@@ -54,7 +56,7 @@ Election misinformation moves faster than manual fact-checking, and black-box AI
 
 | Submitted text | Replaced with | Reason |
 |---|---|---|
-| "Truly multimodal" | Text and links are checked, images are fingerprinted, the rest is Next | Only text and link checks exist |
+| "Truly multimodal" | Claims from text and links; images, audio, video, PDF and Office files scanned for AI tags; content analysis is Next | Claim checking is text-based; file checks read tags only |
 | "Checks media for manipulation artifacts" | Removed, now Next with "indicators, never a verdict" | Not built, and one score must never say "fake" |
 | "Multi-stage background workers with lightweight vector search" | Two AI calls, with code doing the rest | No workers or vector search exist |
 | "Engineered for scale" | "Cheap and predictable", with scale as Next | Single process today |
