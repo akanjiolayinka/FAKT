@@ -23,13 +23,20 @@ export default function MethodPage() {
       <Header />
       <main id="main" className="page section">
         <div className="stack-lg">
-          <div className="app-head">
-            <p className="kicker">Method</p>
-            <h1 className="t-title">How FAKT weighs evidence</h1>
-            <p className="t-secondary reading">
-              AI alone does not decide a result. The model reads language. Plain, published rules decide how much each source
-              counts and whether the evidence is enough. The numbers on this page are the ones the code uses.
-            </p>
+          <div className="page-head">
+            <div className="page-head-copy">
+              <p className="kicker">Method</p>
+              <h1 className="t-title">How FAKT weighs evidence</h1>
+              <p className="t-secondary">
+                AI alone does not decide a result. The model reads language. Plain, published rules decide how much each source
+                counts and whether the evidence is enough. The numbers on this page are the ones the code uses.
+              </p>
+            </div>
+            <ul className="pillnotes" aria-label="At a glance">
+              <li className="pillnote">2 steps by AI</li>
+              <li className="pillnote">2 steps by code</li>
+              <li className="pillnote">Every weight published</li>
+            </ul>
           </div>
 
           <ol className="pipe" aria-label="How a check runs">
@@ -44,7 +51,7 @@ export default function MethodPage() {
 
           <section className="panel" aria-labelledby="tiers">
             <h2 id="tiers" className="t-heading">1. Who published it</h2>
-            <p className="t-secondary reading">The site&rsquo;s address decides its tier. Look-alike addresses on social or blog platforms always count as social.</p>
+            <p className="t-secondary">The site&rsquo;s address decides its tier. Look-alike addresses on social or blog platforms always count as social.</p>
             <table className="table">
               <thead><tr><th scope="col">Tier</th><th scope="col">Examples</th><th scope="col">Weight</th></tr></thead>
               <tbody>
@@ -99,7 +106,7 @@ export default function MethodPage() {
               {demo ? " This server is in demo mode, so the entries below are made-up examples on .example addresses." : ""}
             </p>
             {refs.length ? (
-              <ul className="report-list">
+              <ul className="refs-grid">
                 {refs.map((f) => (
                   <li key={f.id} className="card">
                     <p className="t-small">{f.issuer} &middot; reviewed {f.reviewed}</p>

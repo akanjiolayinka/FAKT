@@ -254,7 +254,7 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
           {mode === "text" ? (
             <div className="stack">
               <p id="examples-title" className="t-small">Try an example</p>
-              <ul className="stack" aria-labelledby="examples-title">
+              <ul className="examples-grid" aria-labelledby="examples-title">
                 {EXAMPLES.map((ex) => (
                   <li key={ex}>
                     <button type="button" className="example" onClick={() => { setText(ex); setError(""); }}>{ex}</button>

@@ -2111,3 +2111,207 @@ time {
 .tile-start {
   align-content: start;
 }
+
+/* Desktop composition. The phone layout above stays the base; these rules make wide screens
+   fill with a headline beside a live panel, instead of a narrow column on an empty page. */
+body {
+  position: relative;
+  isolation: isolate;
+}
+body::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto 0;
+  height: 44rem;
+  background:
+    radial-gradient(48rem 26rem at 85% 6%, var(--glow-a), transparent 70%),
+    radial-gradient(36rem 24rem at 5% 18%, var(--glow-b), transparent 70%);
+  pointer-events: none;
+}
+.page-head {
+  display: grid;
+  gap: var(--space-5);
+}
+.page-head-copy,
+.page-head-side {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+}
+.page-head .t-secondary {
+  max-width: var(--reading-max);
+}
+.pillnotes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pillnote {
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface);
+  border: var(--border-width) solid var(--hairline);
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+}
+.pillnote svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: var(--space-1);
+  color: var(--brand);
+}
+.card-index {
+  color: var(--brand);
+  font-family: var(--font-title);
+  font-weight: var(--weight-title);
+  font-size: var(--text-small);
+  letter-spacing: var(--label-tracking);
+  font-variant-numeric: tabular-nums;
+}
+.outcomes-wide {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr;
+}
+.outcomes-wide > .card {
+  align-content: start;
+}
+.kv {
+  display: grid;
+  gap: var(--space-4);
+}
+.kv > div {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--hairline);
+}
+.refs-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+.examples-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 48rem) {
+  .outcomes-wide {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .refs-grid,
+  .examples-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 64rem) {
+  .bar {
+    padding-block: var(--space-5);
+  }
+  .bar-links {
+    gap: var(--space-5);
+  }
+  .page-head {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: end;
+  }
+  .kv {
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: var(--space-7);
+  }
+  .kv > .kv-wide {
+    grid-column: 1 / -1;
+  }
+  .split > aside {
+    position: sticky;
+    top: var(--space-5);
+  }
+  .footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    column-gap: var(--space-7);
+    align-items: start;
+  }
+  .footer > p {
+    order: -1;
+  }
+  .footer-links {
+    justify-content: flex-end;
+  }
+
+  /* Home: the first screen fills the window */
+  .hero {
+    min-height: min(46rem, 78dvh);
+    align-content: center;
+    padding-block: var(--space-7);
+  }
+  .demo {
+    padding: var(--space-6);
+  }
+  .demo-claim {
+    font-size: var(--text-heading);
+  }
+
+  /* Report: the answer on the left, the numbers behind it on the right */
+  .report-head {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: var(--space-7);
+    align-items: start;
+  }
+  .report-head > * {
+    grid-column: 1;
+  }
+  .report-head > .row-between {
+    grid-column: 1 / -1;
+  }
+  .report-head > .report-stats {
+    grid-column: 2;
+    grid-row: 2 / span 5;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-4);
+  }
+  .report-head > .report-stats li {
+    padding: var(--space-5);
+    background: var(--surface-raised);
+  }
+}
+
+@media (min-width: 80rem) {
+  .outcomes-wide {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .hero-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+  }
+  .split {
+    grid-template-columns: 1.5fr 1fr;
+  }
+}
+
+@media (min-width: 64rem) {
+  .page-head {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+  .page-head .pillnotes {
+    justify-content: flex-end;
+  }
+  .footer {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
+  }
+}
+
+.outcomes-4 > .panel {
+  align-content: start;
+}
+@media (min-width: 64rem) {
+  .facts {
+    margin-bottom: var(--space-7);
+  }
+}

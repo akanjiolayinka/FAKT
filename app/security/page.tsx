@@ -29,39 +29,49 @@ export default async function SecurityPage() {
       <Header />
       <main id="main" className="page section">
         <div className="stack-lg">
-          <div className="stack">
-            <p className="kicker">Security</p>
-            <h1 className="t-title">How FAKT keeps you safe</h1>
-            <p className="t-secondary reading">
-              A tool for checking sensitive election claims should be safe to use. This is what we do, and you can verify
-              the headers below in your browser tools.
-            </p>
+          <div className="page-head">
+            <div className="page-head-copy">
+              <p className="kicker">Security</p>
+              <h1 className="t-title">How FAKT keeps you safe</h1>
+              <p className="t-secondary">
+                A tool for checking sensitive election claims should be safe to use. This is what we do, and you can verify
+                the headers below in your browser tools.
+              </p>
+            </div>
+            <ul className="pillnotes" aria-label="At a glance">
+              <li className="pillnote">0 outside scripts</li>
+              <li className="pillnote">Kept for {days} days at most</li>
+              <li className="pillnote">Delete any time</li>
+            </ul>
           </div>
 
-          <ul className="outcomes outcomes-4">
-            {PRACTICES.map((p) => (
+          <ul className="outcomes-wide">
+            {PRACTICES.map((p, i) => (
               <li key={p.title} className="card">
-                <h2 className="t-heading">{p.title}</h2>
+                <p className="card-index">{String(i + 1).padStart(2, "0")}</p>
+                <h2 className="t-card-title">{p.title}</h2>
                 <p className="t-secondary">{p.body}</p>
               </li>
             ))}
+            <li className="card">
+              <p className="card-index">08</p>
+              <h2 className="t-card-title">How long we keep things</h2>
+              <p className="t-secondary">
+                Reports and what you submitted are deleted automatically after {days} days, or sooner if you delete them. Your
+                history list is stored only in this browser.
+              </p>
+            </li>
           </ul>
-
-          <section className="panel reading" aria-labelledby="retention">
-            <h2 id="retention" className="t-heading">How long we keep things</h2>
-            <p className="t-secondary">
-              Reports and what you submitted are deleted automatically after {days} days, or sooner if you delete them. Your
-              history list is stored only in this browser.
-            </p>
-          </section>
 
           <section className="band band-card" aria-labelledby="headers">
             <h2 id="headers" className="t-heading">What your browser received</h2>
-            <p className="t-small">Content security policy for this page</p>
-            <p className="t-mono">{csp}</p>
-            <dl className="stack">
+            <dl className="kv">
+              <div className="kv-wide">
+                <dt className="t-small">Content security policy for this page</dt>
+                <dd className="t-mono">{csp}</dd>
+              </div>
               {rest.map(([k, v]) => (
-                <div key={k} className="stack">
+                <div key={k}>
                   <dt className="t-small">{k}</dt>
                   <dd className="t-mono">{v}</dd>
                 </div>

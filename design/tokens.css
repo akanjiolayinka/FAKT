@@ -101,8 +101,8 @@
   --page-margin: 1.25rem;
 
   /* Layout */
-  --page-max: 70rem;
-  --reading-max: 40rem;
+  --page-max: 80rem;
+  --reading-max: 44rem;
   --hero-copy-max: 44rem;
   --textarea-min: 11rem;
 
@@ -145,7 +145,16 @@
     --text-card: 1rem;
     --text-button: 1rem;
     --text-small: 0.875rem;
-    --section-gap: var(--space-9);
+    --section-gap: var(--space-8);
     --page-margin: 2rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  :root {
+    --text-hero: 4.75rem;
+    --text-title: 3.5rem;
+    --page-margin: 3rem;
+    --page-max: 88rem;
   }
 }

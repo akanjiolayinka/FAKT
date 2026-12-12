@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer, Header } from "../../components/Chrome.tsx";
 import { CheckForm } from "../../components/CheckForm.tsx";
+import { IconCheck } from "../../components/Icons.tsx";
 import { getConfig } from "../../lib/config.ts";
 
 export const metadata: Metadata = { title: "Check a claim" };
@@ -13,10 +14,17 @@ export default function CheckPage() {
       <Header />
       <main id="main" className="page section">
         <div className="stack-lg">
-          <div className="app-head">
-            <p className="kicker">Check a claim</p>
-            <h1 className="t-title">What do you want to check?</h1>
-            <p className="t-secondary reading">Paste a message or a link. You will get an answer, the reasons, and the sources.</p>
+          <div className="page-head">
+            <div className="page-head-copy">
+              <p className="kicker">Check a claim</p>
+              <h1 className="t-title">What do you want to check?</h1>
+              <p className="t-secondary">Paste a message or a link. You will get an answer, the reasons, and the sources.</p>
+            </div>
+            <ul className="pillnotes" aria-label="What to expect">
+              <li className="pillnote"><IconCheck size={14} />No account</li>
+              <li className="pillnote"><IconCheck size={14} />Sources you can open</li>
+              <li className="pillnote"><IconCheck size={14} />Delete any time</li>
+            </ul>
           </div>
           <div className="split">
             <div className="panel"><CheckForm maxChars={config.maxInputChars} maxUploadBytes={config.maxUploadBytes} /></div>
@@ -36,6 +44,13 @@ export default function CheckPage() {
                   report at any time.
                 </p>
                 <Link className="link link-action" href="/security">How we protect you</Link>
+              </div>
+              <div className="card">
+                <h2 className="t-card-title">Have a file instead?</h2>
+                <p className="t-secondary">
+                  Audio, video, PDF and Office files can be checked for AI tags and Content Credentials.
+                </p>
+                <Link className="link link-action" href="/authenticity">Check a file for AI marks</Link>
               </div>
             </aside>
           </div>
