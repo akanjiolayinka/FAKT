@@ -33,6 +33,19 @@ I tap Check. FAKT shows each step as it works: reading the claim, finding source
 
 ---
 
+## If the network fails (switch in under 10 seconds)
+
+Demo mode runs fully offline, using the fake providers and synthetic `.example` sources. Reports are marked as demo results.
+
+1. Stop the server (`Ctrl+C`).
+2. Start it in demo mode: `PROVIDER_MODE=fake bun run dev` (this overrides `.env` for this run only).
+3. Reload the page and paste one of the three claims below, word for word. Only these three give the prepared labels.
+4. Say it plainly: "No network here, so this is FAKT's offline demo mode with sample sources."
+
+Keep a screen recording of a live check on the demo device as a second fallback.
+
+---
+
 ## Three Prepared Demo Claims
 
 Use these three claims from `tests/pipeline.test.ts` and `lib/providers/fake.ts` verbatim.
