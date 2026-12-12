@@ -16,6 +16,7 @@ export function combineOverall(proposed: Label, labels: Label[], totalEvidence: 
   if (overall === "supported" && !labels.includes("supported")) overall = "inconclusive";
   if (overall === "contradicted" && !labels.includes("contradicted")) overall = "inconclusive";
   if ((overall === "misleading" || overall === "review") && totalEvidence === 0) overall = "inconclusive";
+  if (overall === "misleading" && !labels.includes("misleading")) overall = "inconclusive"; // a mix of supported and contradicted is restored just below
   if (labels.includes("supported") && labels.includes("contradicted")) overall = "misleading";
   if (overall === "supported" && labels.includes("misleading")) overall = "misleading";
   if (overall === "contradicted" && labels.includes("misleading") && !labels.includes("contradicted")) overall = "misleading";

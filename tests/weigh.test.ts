@@ -98,3 +98,22 @@ test("warning signs are found by pattern, and calm sourced text has none of the 
   const calm = findSignals("The commission announced the timetable on its official website: https://example.org/notice").map((s) => s.id);
   expect(calm).toEqual([]);
 });
+
+test("misleading needs a source that disagrees or adds context", () => {
+  const allSupport = { support: 2.3, contradict: 0, context: 0, independent: 3, strength: "strong" as const };
+  const s = settleLabel("misleading", allSupport);
+  expect(s.label).toBe("inconclusive");
+  expect(s.reason).toContain("all back the claim");
+  expect(settleLabel("misleading", { ...allSupport, contradict: 0.8 }).label).toBe("misleading");
+  expect(settleLabel("misleading", { ...allSupport, support: 0, context: 1 }).label).toBe("misleading");
+  // With no evidence at all, misleading is left to the existing "no evidence" handling upstream.
+  expect(settleLabel("misleading", { support: 0, contradict: 0, context: 0, independent: 0, strength: "none" }).label).toBe("misleading");
+});
+
+test("an overall 'misleading' must be backed by a misleading claim or by claims that disagree", async () => {
+  const { combineOverall } = await import("../lib/pipeline/verify.ts");
+  expect(combineOverall("misleading", ["inconclusive"], 3)).toBe("inconclusive");
+  expect(combineOverall("misleading", ["misleading"], 3)).toBe("misleading");
+  expect(combineOverall("misleading", ["supported", "contradicted"], 3)).toBe("misleading");
+  expect(combineOverall("inconclusive", ["supported", "contradicted"], 3)).toBe("misleading");
+});

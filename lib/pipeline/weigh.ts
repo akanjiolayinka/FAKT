@@ -135,6 +135,10 @@ export function settleLabel(label: Label, w: Weighing): { label: Label; reason?:
       return { label: "inconclusive", reason: "Only low-weight or few sources point this way, which is not enough to decide." };
     }
   }
+  // "Missing context" needs a source that disagrees or adds context; if every cited source backs the claim, the label does not fit.
+  if (label === "misleading" && w.support > 0 && w.contradict <= 0 && w.context <= 0) {
+    return { label: "inconclusive", reason: "The sources the analysis cited all back the claim, which does not fit a \"missing context\" answer." };
+  }
   return { label };
 }
 
