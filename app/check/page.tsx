@@ -7,7 +7,7 @@ import { getConfig } from "../../lib/config.ts";
 export const metadata: Metadata = { title: "Check a claim" };
 
 export default function CheckPage() {
-  const maxChars = getConfig().maxInputChars;
+  const config = getConfig();
   return (
     <>
       <Header />
@@ -19,7 +19,7 @@ export default function CheckPage() {
             <p className="t-secondary reading">Paste a message or a link. You will get an answer, the reasons, and the sources.</p>
           </div>
           <div className="split">
-            <div className="panel"><CheckForm maxChars={maxChars} /></div>
+            <div className="panel"><CheckForm maxChars={config.maxInputChars} maxUploadBytes={config.maxUploadBytes} /></div>
             <aside className="stack" aria-label="What happens next">
               <div className="card">
                 <h2 className="t-card-title">What you will get</h2>

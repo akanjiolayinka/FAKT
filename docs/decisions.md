@@ -11,6 +11,10 @@ Short records of choices that depart from the obvious or from the README.
 - **Two model calls at most.** Extract and compare. Failures retry once, then return Inconclusive.
 - **Fake provider mode is the default.** `PROVIDER_MODE=fake` runs offline with synthetic sources on `.example` domains and marks reports as demo results. Live mode needs all keys or the API answers 503.
 - **Images are fingerprinted, not analysed.** We remove metadata, hash, and discard the file. No OCR dependency, and no claim that an image is real or fake. The person pastes the text they want checked.
+- **Image, video, and document tabs are local simulations.** Files are hashed in the browser, never uploaded or analyzed; their reports use synthetic `.example` sources and are labeled as demonstrations.
+  Why: This gives the demo a media flow without claiming checks that the current pipeline does not perform.
+- **CSP allows `blob:` only for local image and media previews.** No new external origins are allowed.
+  Why: Browser-created object URLs are needed to preview selected files while keeping them on the device.
 - **CSP is strict unless `next dev`.** `next.config.ts` sets `FAKT_DEV` from the Next phase, so production never falls back to relaxed rules by accident. (Bun sets `NODE_ENV=development` by default, so `NODE_ENV` was not safe to rely on.)
 - **Pill buttons everywhere, white primary.** See `design/README.md`.
 - **Hero photograph is optional.** No licensed photo is in the repo yet. The landing page shows one if `public/images/hero.jpg` exists. Add a real, licensed photo and credit it in `public/images/CREDIT.txt`; the landing page reads and shows that credit automatically.

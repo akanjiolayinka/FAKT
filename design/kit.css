@@ -383,6 +383,97 @@ time {
   border-color: var(--text);
   font-weight: var(--weight-strong);
 }
+.check-tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.check-tabs .tab:disabled {
+  cursor: not-allowed;
+}
+
+.media-drop {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border: var(--border-width) dashed var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--surface-tint);
+}
+.media-drop[data-dragging="true"] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.media-picker {
+  min-height: initial;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+}
+.media-preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--hairline);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+.media-preview-image,
+.media-preview-video,
+.media-preview-document {
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-input);
+}
+.media-preview-image {
+  object-fit: cover;
+}
+.media-preview-video {
+  max-width: var(--space-9);
+  object-fit: cover;
+}
+.media-preview-document {
+  display: grid;
+  place-items: center;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+}
+.media-progress {
+  width: 100%;
+  height: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--brand);
+}
+.media-progress::-webkit-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+}
+.media-progress::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  transition: width var(--dur-fast) linear;
+}
+.media-progress::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  transition: width var(--dur-fast) linear;
+}
+.media-progress-list li {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.media-progress-list li[data-state="active"] svg {
+  animation: pulse 2s var(--ease) infinite;
+}
+.report-head > .row-between .kicker {
+  white-space: nowrap;
+}
 
 /* Cards (card text is 1px under body) */
 .card {

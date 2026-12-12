@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconAlert, IconCheck } from "./Icons.tsx";
+import { IconAlert, IconCheck, IconDot, IconRing } from "./Icons.tsx";
 import { saveHistory } from "../lib/client/history.ts";
+import { saveMediaDemoRecord, type MediaDemoKind } from "../lib/client/media-demo.ts";
 import type { Media } from "../lib/types.ts";
 
 const EXAMPLES = [
@@ -15,18 +16,65 @@ const EXAMPLES = [
 
 const SUBMIT_TIMEOUT_MS = 15_000;
 const ATTACH_TIMEOUT_MS = 15_000;
+const MEDIA_DEMO_DURATION_MS = 35_000;
+const MEDIA_STEP_INTERVAL_MS = 4_500;
+const MEDIA_CAPTION_MAX_CHARS = 500;
 
 function timeoutMessage(e: unknown, fallback: string): string {
   return e instanceof DOMException && e.name === "TimeoutError" ? "That took too long. Please try again." : fallback;
 }
 
-export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
+type CheckMode = "text" | "url" | MediaDemoKind;
+
+const MEDIA_ACCEPT: Record<MediaDemoKind, string> = {
+  image: "image/*",
+  video: "video/*",
+  document: ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+const MEDIA_STEPS: Record<MediaDemoKind, (fileName: string) => string[]> = {
+  video: (fileName) => [
+    `Demo: would validate the video container and extract an audio track from "${fileName}"...`,
+    "Demo: would transcribe spoken audio using a speech-to-text model...",
+    "Demo: would sample 12 keyframes for visual forensics and reverse-frame lookup...",
+    "Demo: would decompose spoken and visual assertions into checkable claims...",
+    "Demo: would query official INEC bulletins, Electoral Act records, and verified news archives...",
+    "Demo: would check facial landmarks, lip-sync consistency, and metadata history...",
+    "Demo: would weigh source credibility and compile a sample assessment report...",
+  ],
+  image: (fileName) => [
+    `Demo: would inspect image headers, EXIF metadata, and compression layers on "${fileName}"...`,
+    "Demo: would run optical character recognition (OCR) to extract embedded text...",
+    "Demo: would run a reverse-image provenance lookup across historical news archives...",
+    "Demo: would isolate core factual assertions from extracted visual text...",
+    "Demo: would cross-check claims against official INEC notices and fact-check databases...",
+    "Demo: would weigh evidence alignment and generate a transparent report...",
+    `Demo: would prepare an illustrative report for "${fileName}"...`,
+  ],
+  document: (fileName) => [
+    `Demo: would parse document structure, signatures, and metadata in "${fileName}"...`,
+    "Demo: would extract text blocks, dates, and official reference codes...",
+    "Demo: would check letterhead and statutory phrasing against official INEC templates...",
+    "Demo: would query public gazettes, electoral guidelines, and verified journalism...",
+    "Demo: would cross-examine extracted claims against authoritative records...",
+    "Demo: would score source weights and compile a sample report...",
+    `Demo: would prepare an illustrative report for "${fileName}"...`,
+  ],
+};
+
+function isMediaMode(mode: CheckMode): mode is MediaDemoKind {
+  return mode === "image" || mode === "video" || mode === "document";
+}
+
+export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }: { maxChars?: number; maxUploadBytes?: number }) {
   const router = useRouter();
   const [mode, setMode] = useState<"text" | "url">("text");
+  const [activeTab, setActiveTab] = useState<CheckMode>("text");
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mediaDemoBusy, setMediaDemoBusy] = useState(false);
   const [media, setMedia] = useState<Media | null>(null);
   const [mediaReceipt, setMediaReceipt] = useState("");
   const [mediaName, setMediaName] = useState("");
@@ -59,6 +107,7 @@ export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
 
   function switchMode(next: "text" | "url") {
     setMode(next);
+    setActiveTab(next);
     setError("");
   }
 
@@ -98,111 +147,373 @@ export function CheckForm({ maxChars = 4000 }: { maxChars?: number }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="stack-lg">
-      <div className="tabs" role="group" aria-label="What are you checking?">
-        <button type="button" className="tab" aria-pressed={mode === "text"} onClick={() => switchMode("text")}>Message</button>
-        <button type="button" className="tab" aria-pressed={mode === "url"} onClick={() => switchMode("url")}>Link</button>
+    <div className="stack-lg">
+      <div className="tabs check-tabs" role="group" aria-label="What are you checking?">
+        <button type="button" className="tab" aria-pressed={activeTab === "text"} disabled={mediaDemoBusy} onClick={() => switchMode("text")}>Message</button>
+        <button type="button" className="tab" aria-pressed={activeTab === "url"} disabled={mediaDemoBusy} onClick={() => switchMode("url")}>Link</button>
+        {(["image", "video", "document"] as const).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className="tab"
+            aria-pressed={activeTab === kind}
+            disabled={mediaDemoBusy}
+            onClick={() => { setActiveTab(kind); setError(""); }}
+          >
+            {kind === "document" ? "Document" : kind[0].toUpperCase() + kind.slice(1)}
+          </button>
+        ))}
       </div>
 
-      <div className="field">
-        {mode === "text" ? (
-          <>
-            <label className="label" htmlFor="claim">Message to check</label>
-            <textarea
-              id="claim"
-              ref={fieldRef as React.RefObject<HTMLTextAreaElement>}
-              className="textarea"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              aria-describedby="claim-help claim-error"
-              aria-invalid={error ? true : undefined}
-              placeholder="Paste the message, post or caption here"
-              maxLength={maxChars}
-            />
-            <div className="row-between">
-              <p id="claim-help" className="help">We read the text, find checkable claims and look for public sources. Nothing is posted anywhere.</p>
-              {text.length > maxChars * 0.9 ? (
-                <p className="counter" data-near-limit={text.length >= maxChars}>{text.length}/{maxChars}</p>
+      <div className="check-claim" hidden={isMediaMode(activeTab)}>
+        <form onSubmit={submit} noValidate className="stack-lg">
+          <div className="field">
+            {mode === "text" ? (
+              <>
+                <label className="label" htmlFor="claim">Message to check</label>
+                <textarea
+                  id="claim"
+                  ref={fieldRef as React.RefObject<HTMLTextAreaElement>}
+                  className="textarea"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  aria-describedby="claim-help claim-error"
+                  aria-invalid={error ? true : undefined}
+                  placeholder="Paste the message, post or caption here"
+                  maxLength={maxChars}
+                />
+                <div className="row-between">
+                  <p id="claim-help" className="help">We read the text, find checkable claims and look for public sources. Nothing is posted anywhere.</p>
+                  {text.length > maxChars * 0.9 ? (
+                    <p className="counter" data-near-limit={text.length >= maxChars}>{text.length}/{maxChars}</p>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <>
+                <label className="label" htmlFor="claim-url">Link to check</label>
+                <input
+                  id="claim-url"
+                  ref={fieldRef as React.RefObject<HTMLInputElement>}
+                  className="input"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  aria-describedby="claim-help claim-error"
+                  aria-invalid={error ? true : undefined}
+                  placeholder="https://"
+                />
+                <p id="claim-help" className="help">Public web pages only. We never open private or internal addresses.</p>
+              </>
+            )}
+            <div id="claim-error" role="alert">
+              {error ? (
+                <p className="error-text"><IconAlert size={18} /> <span>{error}</span></p>
               ) : null}
             </div>
-          </>
-        ) : (
-          <>
-            <label className="label" htmlFor="claim-url">Link to check</label>
-            <input
-              id="claim-url"
-              ref={fieldRef as React.RefObject<HTMLInputElement>}
-              className="input"
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              aria-describedby="claim-help claim-error"
-              aria-invalid={error ? true : undefined}
-              placeholder="https://"
-            />
-            <p id="claim-help" className="help">Public web pages only. We never open private or internal addresses.</p>
-          </>
-        )}
-        <div id="claim-error" role="alert">
-          {error ? (
-            <p className="error-text"><IconAlert size={18} /> <span>{error}</span></p>
+          </div>
+
+          {mode === "text" ? (
+            <div className="field">
+              <label className="label" htmlFor="shot">Add a screenshot (optional)</label>
+              <input
+                id="shot"
+                ref={fileRef}
+                className="input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-describedby="shot-help shot-status"
+                onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }}
+              />
+              <p id="shot-help" className="help">
+                We remove hidden data such as location, then record a fingerprint. We do not keep the image. FAKT checks words,
+                so paste the text from the image above.
+              </p>
+              <div id="shot-status" role="status" aria-live="polite" className="stack">
+                {mediaBusy ? <p className="t-secondary">Checking the image&hellip;</p> : null}
+                {mediaError ? <p className="error-text"><IconAlert size={18} /> <span>{mediaError}</span></p> : null}
+                {media ? (
+                  <div className="callout">
+                    <IconCheck size={20} />
+                    <div className="stack">
+                      <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
+                      <p className="t-mono">{media.sha256}</p>
+                      <div><button type="button" className="btn btn-secondary" onClick={() => { setMedia(null); setMediaReceipt(""); fileRef.current?.focus(); }}>Remove image</button></div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
           ) : null}
+
+          {mode === "text" ? (
+            <div className="stack">
+              <p id="examples-title" className="t-small">Try an example</p>
+              <ul className="stack" aria-labelledby="examples-title">
+                {EXAMPLES.map((ex) => (
+                  <li key={ex}>
+                    <button type="button" className="example" onClick={() => { setText(ex); setError(""); }}>{ex}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="dock">
+            <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+              {busy ? "Starting\u2026" : "Check this"}
+            </button>
+          </div>
+        </form>
+      </div>
+      {isMediaMode(activeTab) ? (
+        <MediaCheckForm
+          key={activeTab}
+          kind={activeTab}
+          maxUploadBytes={maxUploadBytes}
+          onInvestigationChange={setMediaDemoBusy}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function hashFile(file: File): Promise<string> {
+  return file.arrayBuffer().then(async (bytes) => {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  });
+}
+
+function formatElapsed(milliseconds: number): string {
+  const seconds = Math.floor(milliseconds / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function MediaCheckForm({
+  kind,
+  maxUploadBytes,
+  onInvestigationChange,
+}: {
+  kind: MediaDemoKind;
+  maxUploadBytes: number;
+  onInvestigationChange: (busy: boolean) => void;
+}) {
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [caption, setCaption] = useState("");
+  const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [investigating, setInvestigating] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [fileHash, setFileHash] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!file || kind === "document") {
+      setPreviewUrl("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file, kind]);
+
+  useEffect(() => {
+    if (!investigating || startedAt === null || !file || fileHash.length !== 64) return;
+    let finished = false;
+    const interval = setInterval(() => {
+      const duration = Date.now() - startedAt;
+      setElapsed(Math.min(duration, MEDIA_DEMO_DURATION_MS));
+      if (duration < MEDIA_DEMO_DURATION_MS || finished) return;
+      finished = true;
+      clearInterval(interval);
+      const record = {
+        id: `media-demo-${crypto.randomUUID()}`,
+        kind,
+        fileName: file.name,
+        sizeBytes: file.size,
+        caption,
+        sha256: fileHash,
+        checkedAt: new Date().toISOString(),
+      };
+      void Promise.resolve()
+        .then(() => saveMediaDemoRecord(record))
+        .then(() => router.push(`/report/${record.id}`))
+        .catch(() => {
+          setError("We could not save the demo report in this browser tab. Check that session storage is available and try again.");
+          setInvestigating(false);
+          setPreparing(false);
+          onInvestigationChange(false);
+        });
+    }, 100);
+    return () => clearInterval(interval);
+  }, [caption, file, fileHash, investigating, kind, onInvestigationChange, router, startedAt]);
+
+  function chooseFile(next: File | undefined) {
+    setError("");
+    if (!next) return;
+    const extension = next.name.toLowerCase().split(".").pop();
+    const typeMatches = kind === "image"
+      ? next.type.startsWith("image/")
+      : kind === "video"
+        ? next.type.startsWith("video/")
+        : extension === "pdf" || extension === "doc" || extension === "docx";
+    if (!typeMatches) {
+      setFile(null);
+      setFileHash("");
+      setError(kind === "document" ? "Choose a PDF, DOC, or DOCX file." : `Choose a ${kind} file.`);
+      return;
+    }
+    if (next.size === 0) {
+      setFile(null);
+      setFileHash("");
+      setError("That file is empty. Choose another file.");
+      return;
+    }
+    if (next.size > maxUploadBytes) {
+      setFile(null);
+      setFileHash("");
+      setError(`That file is too large. Choose one under ${Math.floor(maxUploadBytes / 1024 / 1024)} MB.`);
+      return;
+    }
+    setFileHash("");
+    setFile(next);
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    if (!file) {
+      setError("Choose a file before starting the demo.");
+      fileRef.current?.focus();
+      return;
+    }
+    setPreparing(true);
+    onInvestigationChange(true);
+    try {
+      setFileHash(await hashFile(file));
+      setElapsed(0);
+      setStartedAt(Date.now());
+      setInvestigating(true);
+    } catch {
+      setError("This browser could not create a local file fingerprint. Try another browser and choose the file again.");
+      setPreparing(false);
+      onInvestigationChange(false);
+    }
+  }
+
+  const steps = file ? MEDIA_STEPS[kind](file.name) : [];
+  const activeStep = Math.min(Math.floor(elapsed / MEDIA_STEP_INTERVAL_MS), steps.length - 1);
+  const title = kind === "document" ? "Document" : kind[0].toUpperCase() + kind.slice(1);
+  const article = kind === "image" ? "an" : "a";
+
+  if (investigating && file) {
+    return (
+      <div className="stack-lg">
+        <div className="stack">
+          <p className="kicker"><span className="pulse" aria-hidden="true" /> Simulated investigation</p>
+          <h2 className="t-heading">Preparing a demo report</h2>
+          <p className="t-secondary">This is a timed simulation. The file is not analyzed and no sources are contacted. These steps show an example workflow only.</p>
+        </div>
+        <div className="stack">
+          <div className="row-between">
+            <p className="t-card-title">{file.name}</p>
+            <p className="t-small" aria-label="Elapsed time">{formatElapsed(elapsed)} / ~00:35</p>
+          </div>
+          <progress className="media-progress" max={MEDIA_DEMO_DURATION_MS} value={elapsed} aria-label="Demo progress" />
+          <ol className="progress media-progress-list" aria-live="polite" aria-label="Simulated investigation steps">
+            {steps.slice(0, activeStep + 1).map((step, index) => {
+              const state = index < activeStep ? "done" : index === activeStep ? "active" : "waiting";
+              return (
+                <li key={step} data-state={state}>
+                  {state === "done" ? <IconCheck size={20} /> : state === "active" ? <IconDot /> : <IconRing />}
+                  <span>{step}{state === "done" ? " (done)" : state === "active" ? " (in progress)" : ""}</span>
+                </li>
+              );
+            })}
+          </ol>
         </div>
       </div>
+    );
+  }
 
-      {mode === "text" ? (
+  return (
+    <form className="stack-lg" onSubmit={submit} noValidate>
+      <div className="stack">
         <div className="field">
-          <label className="label" htmlFor="shot">Add a screenshot (optional)</label>
-          <input
-            id="shot"
-            ref={fileRef}
-            className="input"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-describedby="shot-help shot-status"
-            onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }}
-          />
-          <p id="shot-help" className="help">
-            We remove hidden data such as location, then record a fingerprint. We do not keep the image. FAKT checks words,
-            so paste the text from the image above.
+          <label className="label" htmlFor="media-file">Upload {article} {title.toLowerCase()}</label>
+          <div
+            className="media-drop"
+            data-dragging={dragging}
+            onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              chooseFile(event.dataTransfer.files[0]);
+            }}
+          >
+            <p>Drop a file here, or choose one from your device.</p>
+            <input
+              id="media-file"
+              ref={fileRef}
+              className="input media-picker"
+              type="file"
+              accept={MEDIA_ACCEPT[kind]}
+              aria-describedby="media-help media-error"
+              onChange={(event) => {
+                chooseFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+          </div>
+          <p id="media-help" className="help">
+            {kind === "document" ? "PDF, DOC, or DOCX" : `${title} files`} up to {Math.floor(maxUploadBytes / 1024 / 1024)} MB. This demo keeps the file in your browser and does not upload it.
           </p>
-          <div id="shot-status" role="status" aria-live="polite" className="stack">
-            {mediaBusy ? <p className="t-secondary">Checking the image&hellip;</p> : null}
-            {mediaError ? <p className="error-text"><IconAlert size={18} /> <span>{mediaError}</span></p> : null}
-            {media ? (
-              <div className="callout">
-                <IconCheck size={20} />
-                <div className="stack">
-                  <p>{mediaName || "Image"} added. {media.removed.length ? `Removed: ${media.removed.join(", ").toLowerCase()}.` : "No hidden data was found."}</p>
-                  <p className="t-mono">{media.sha256}</p>
-                  <div><button type="button" className="btn btn-secondary" onClick={() => { setMedia(null); setMediaReceipt(""); fileRef.current?.focus(); }}>Remove image</button></div>
-                </div>
-              </div>
-            ) : null}
+          <div id="media-error" role="alert">
+            {error ? <p className="error-text"><IconAlert size={18} /> <span>{error}</span></p> : null}
           </div>
         </div>
-      ) : null}
 
-      {mode === "text" ? (
-        <div className="stack">
-          <p id="examples-title" className="t-small">Try an example</p>
-          <ul className="stack" aria-labelledby="examples-title">
-            {EXAMPLES.map((ex) => (
-              <li key={ex}>
-                <button type="button" className="example" onClick={() => { setText(ex); setError(""); }}>{ex}</button>
-              </li>
-            ))}
-          </ul>
+        {file ? (
+          <div className="media-preview" aria-label="Selected file">
+            {previewUrl && kind === "image" ? (
+              <img className="media-preview-image" src={previewUrl} alt={`Preview of ${file.name}`} />
+            ) : previewUrl && kind === "video" ? (
+              <video className="media-preview-video" src={previewUrl} controls preload="metadata" aria-label={`Preview of ${file.name}`} />
+            ) : (
+              <span className="media-preview-document" aria-hidden="true">{file.name.split(".").pop()?.toUpperCase() ?? "FILE"}</span>
+            )}
+            <div className="stack">
+              <p className="t-card-title">{file.name}</p>
+              <p className="t-small">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="field">
+          <label className="label" htmlFor="media-caption">Where was this shared or what does it claim? (optional)</label>
+          <input
+            id="media-caption"
+            className="input"
+            value={caption}
+            maxLength={MEDIA_CAPTION_MAX_CHARS}
+            onChange={(event) => setCaption(event.target.value)}
+          />
         </div>
-      ) : null}
-
+        <p className="callout" role="note">
+          <span>This is a demonstration only. The file is hashed locally, but its contents are not analyzed and no live source checks are run.</span>
+        </p>
+      </div>
       <div className="dock">
-        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? "Starting\u2026" : "Check this"}
-        </button>
+        <button type="submit" className="btn btn-primary btn-block" disabled={preparing}>{preparing ? "Preparing\u2026" : "Check this"}</button>
       </div>
     </form>
   );

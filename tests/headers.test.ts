@@ -6,6 +6,8 @@ test("csp has nonce, no unsafe-inline scripts, no third-party origins", () => {
   expect(csp).toContain("'nonce-abc'");
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("object-src 'none'");
+  expect(csp).toContain("img-src 'self' data: blob:");
+  expect(csp).toContain("media-src 'self' blob:");
   expect(csp).not.toContain("unsafe-eval");
   expect(csp).not.toContain("unsafe-inline");
   expect(csp).not.toMatch(/https?:\/\//);

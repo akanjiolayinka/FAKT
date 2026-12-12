@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { LABELS, type Claim, type Media, type Report, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
 import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
+import { deleteMediaDemoRecord, readMediaDemoReport, type MediaDemoRecord } from "../lib/client/media-demo.ts";
 import { BalanceBar, GuaranteeNote, StrengthMeter, STRENGTH_WORD, TierTag } from "./Weighing.tsx";
 
 type View = {
@@ -19,6 +20,7 @@ type View = {
   claims: Claim[];
   report?: Report;
   tokens?: number; // only present when the server is running in dev mode
+  mediaDemo?: MediaDemoRecord;
 };
 
 const STEPS: { key: Step; text: string }[] = [
@@ -34,6 +36,10 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 function timeoutMessage(e: unknown, fallback: string): string {
   return e instanceof DOMException && e.name === "TimeoutError" ? "That took too long. Please try again." : fallback;
+}
+
+function formatFileSize(bytes: number) {
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function formatDate(iso?: string) {
@@ -60,6 +66,20 @@ export function ReportView({ id }: { id: string }) {
   }, [id]);
 
   const load = useCallback(async () => {
+    if (id.startsWith("media-demo-")) {
+      try {
+        const demo = readMediaDemoReport(id);
+        if (!demo) {
+          setProblem("This local demo report is no longer available in this browser tab.");
+          return "stop";
+        }
+        setView(demo);
+        return "stop";
+      } catch {
+        setProblem("We could not read this local demo report. Return to Check and try again.");
+        return "stop";
+      }
+    }
     try {
       const res = await fetch(`/api/investigations/${id}`, { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const data = (await res.json()) as View & { error?: string };
@@ -111,7 +131,8 @@ export function ReportView({ id }: { id: string }) {
   async function copySummary() {
     if (!view?.report) return;
     const strength = view.report.strength ? ` (${STRENGTH_WORD[view.report.strength].toLowerCase()})` : "";
-    const text = `${LABELS[view.report.label]}${strength}: ${view.report.summary}\nAutomated check by FAKT, not a guarantee. Sources: ${window.location.href}`;
+    const attribution = view.mediaDemo ? "Simulated example by FAKT" : "Automated check by FAKT";
+    const text = `${LABELS[view.report.label]}${strength}: ${view.report.summary}\n${attribution}, not a guarantee. Sources: ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(text);
       announce("Summary copied.");
@@ -139,6 +160,11 @@ export function ReportView({ id }: { id: string }) {
     setDeleting(true);
     setDeleteError("");
     try {
+      if (view?.mediaDemo) {
+        deleteMediaDemoRecord(id);
+        router.push("/check");
+        return;
+      }
       const res = await fetch(`/api/investigations/${id}`, {
         method: "DELETE",
         headers: deleteToken ? { "X-Delete-Token": deleteToken } : {},
@@ -152,7 +178,11 @@ export function ReportView({ id }: { id: string }) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       setDeleteError(data.error ?? "We could not delete that report. Please try again.");
     } catch (e) {
-      setDeleteError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
+      setDeleteError(
+        view?.mediaDemo
+          ? "We could not delete the demo report from this browser tab. Try again."
+          : timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."),
+      );
     } finally {
       setDeleting(false);
     }
@@ -247,6 +277,16 @@ export function ReportView({ id }: { id: string }) {
 
   return wrap(
     <article className="stack-lg">
+      {view.mediaDemo ? (
+        <div className="callout" role="note">
+          <IconInfo />
+          <p>
+            Simulated demo only. The file was not analyzed and these prebuilt findings and sample sources do not describe your file.
+            No live source checks were run.
+          </p>
+        </div>
+      ) : null}
+
       <header className="panel report-head" data-label={r.label}>
         <div className="row-between">
           <p className="kicker">Assessment</p>
@@ -265,10 +305,10 @@ export function ReportView({ id }: { id: string }) {
           <p>{r.explanation}</p>
         </section>
         <ul className="report-stats" aria-label="What this report is based on">
-          <li><span className="tile-num">{r.perClaim.length}</span><span className="t-small">{r.perClaim.length === 1 ? "claim checked" : "claims checked"}</span></li>
-          <li><span className="tile-num">{allEvidence.length}</span><span className="t-small">verified sources</span></li>
-          <li><span className="tile-num">{sites}</span><span className="t-small">{sites === 1 ? "independent site" : "independent sites"}</span></li>
-          <li><span className="tile-num">{references}</span><span className="t-small">{references === 1 ? "reference fact" : "reference facts"}</span></li>
+          <li><span className="tile-num">{r.perClaim.length}</span><span className="t-small">{view.mediaDemo ? "sample claim" : r.perClaim.length === 1 ? "claim checked" : "claims checked"}</span></li>
+          <li><span className="tile-num">{allEvidence.length}</span><span className="t-small">{view.mediaDemo ? "sample sources" : "verified sources"}</span></li>
+          <li><span className="tile-num">{sites}</span><span className="t-small">{view.mediaDemo ? "sample sites" : sites === 1 ? "independent site" : "independent sites"}</span></li>
+          <li><span className="tile-num">{references}</span><span className="t-small">{view.mediaDemo ? "sample reference facts" : references === 1 ? "reference fact" : "reference facts"}</span></li>
         </ul>
         {ruled ? (
           <p className="callout callout-rule" role="note">
@@ -276,7 +316,13 @@ export function ReportView({ id }: { id: string }) {
             <span>The rules changed the first AI assessment on {ruled === 1 ? "one claim" : `${ruled} claims`} after weighing the sources. See the evidence below.</span>
           </p>
         ) : null}
-        <GuaranteeNote />
+        {view.mediaDemo ? (
+          <p className="guarantee">
+            <strong>This is not a real assessment.</strong> The prebuilt example is not evidence about the file you selected.
+          </p>
+        ) : (
+          <GuaranteeNote />
+        )}
         <div className="row" role="group" aria-label="Report actions">
           <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
           <Link className="btn btn-secondary" href="/check">Check another</Link>
@@ -284,7 +330,7 @@ export function ReportView({ id }: { id: string }) {
         <p className="t-small" role="status" aria-live="polite">{notice}</p>
       </header>
 
-      {r.demo ? (
+      {!view.mediaDemo && r.demo ? (
         <div className="callout" role="note">
           <IconInfo />
           <p>Demo result. The sources below are made-up examples used to show how FAKT works, not real institutions.</p>
@@ -369,17 +415,32 @@ export function ReportView({ id }: { id: string }) {
 
           <section className="panel" aria-labelledby="sent">
             <h2 id="sent" className="t-card-title">What you sent</h2>
-            <p className="sent-text">{view.input.kind === "url" ? view.input.url : view.input.text}</p>
+            {view.mediaDemo ? (
+              <div className="stack">
+                <p className="sent-text">{view.mediaDemo.fileName}</p>
+                <p className="t-small">
+                  {view.mediaDemo.kind[0].toUpperCase() + view.mediaDemo.kind.slice(1)} · {formatFileSize(view.mediaDemo.sizeBytes)} · Checked{" "}
+                  <time dateTime={view.mediaDemo.checkedAt}>{formatDate(view.mediaDemo.checkedAt)}</time>
+                </p>
+                {view.mediaDemo.caption ? <p className="sent-text">{view.mediaDemo.caption}</p> : <p className="t-small">No optional caption was entered.</p>}
+              </div>
+            ) : (
+              <p className="sent-text">{view.input.kind === "url" ? view.input.url : view.input.text}</p>
+            )}
           </section>
 
           <section className="panel" aria-labelledby="meta">
             <h2 id="meta" className="t-card-title">Integrity</h2>
             <div className="stack">
-              <p className="t-small">Fingerprint of what you sent (SHA-256)</p>
+              <p className="t-small">{view.mediaDemo ? "Local file fingerprint (SHA-256)" : "Fingerprint of what you sent (SHA-256)"}</p>
               <p className="t-mono">{view.sha256}</p>
               <div><button type="button" className="btn btn-secondary" onClick={copyHash}>Copy fingerprint</button></div>
             </div>
-            {view.input.media ? (
+            {view.mediaDemo ? (
+              <p className="t-secondary">
+                The file itself was not uploaded or analyzed. Only its name, size, optional note, and fingerprint are kept in this browser tab.
+              </p>
+            ) : view.input.media ? (
               <div className="stack">
                 <p className="t-small">Attached image (SHA-256, as received)</p>
                 <p className="t-mono">{view.input.media.sha256}</p>
@@ -395,14 +456,18 @@ export function ReportView({ id }: { id: string }) {
           </section>
 
           <section className="band band-card" aria-labelledby="about">
-            <p className="kicker">Automated result</p>
+            <p className="kicker">{view.mediaDemo ? "Demonstration" : "Automated result"}</p>
             <h2 id="about" className="t-card-title">An investigative aid, not an authority</h2>
-            <p className="t-secondary">AI reads the claims and says which way each source points. Code then weighs each source by who published it, how recent it is and whether it is independent. Citations we could not find were dropped.</p>
+            <p className="t-secondary">
+              {view.mediaDemo
+                ? "This is a demonstration report built from sample fixtures. It does not reflect an analysis of your submission."
+                : "AI reads the claims and says which way each source points. Code then weighs each source by who published it, how recent it is and whether it is independent. Citations we could not find were dropped."}
+            </p>
             <Link className="link link-action" href="/method">How we weigh evidence</Link>
             {view.tokens !== undefined ? <p className="t-small">Dev mode: {view.tokens} tokens used for this check.</p> : null}
           </section>
 
-          {deleteToken ? <div><button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button></div> : null}
+          {deleteToken || view.mediaDemo ? <div><button type="button" className="btn btn-secondary" onClick={openDelete}>Delete report</button></div> : null}
         </aside>
       </div>
 
@@ -417,7 +482,11 @@ export function ReportView({ id }: { id: string }) {
           <h2 id="del-title" className="t-heading">Delete this report?</h2>
           <button type="button" className="btn btn-icon" aria-label="Close" onClick={() => dialogRef.current?.close()} disabled={deleting}><IconClose /></button>
         </div>
-        <p className="t-secondary">This removes the report and what you sent from our server. It cannot be undone.</p>
+        <p className="t-secondary">
+          {view.mediaDemo
+            ? "This removes the report details saved in this browser tab. It cannot be undone."
+            : "This removes the report and what you sent from our server. It cannot be undone."}
+        </p>
         {deleteError ? <p className="error-text" role="alert"><IconAlert size={18} /> <span>{deleteError}</span></p> : null}
         <div className="row">
           <button type="button" className="btn btn-secondary" onClick={() => dialogRef.current?.close()} disabled={deleting}>Cancel</button>
