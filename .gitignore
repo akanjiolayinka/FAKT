@@ -43,3 +43,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# agent coordination (local only, shared by Claude and Antigravity in this checkout)
+.agents/
