@@ -1,6 +1,10 @@
 import type { Claim, Label, Report } from "../types.ts";
 
-export type MediaDemoKind = "image" | "video" | "document";
+export const MEDIA_DEMO_KINDS = ["image", "video", "document"] as const;
+export type MediaDemoKind = (typeof MEDIA_DEMO_KINDS)[number];
+
+export const MEDIA_DEMO_NOTICE =
+  "Demonstration: your file was not examined. These prebuilt findings and sample sources do not describe the file you selected, and no live source checks were run.";
 
 export type MediaDemoRecord = {
   id: string;
@@ -22,6 +26,7 @@ export type MediaDemoReportView = {
   claims: Claim[];
   report: Report;
   mediaDemo: MediaDemoRecord;
+  demoNotice: string;
 };
 
 const STORAGE_PREFIX = "fakt:media-demo:";
@@ -155,6 +160,7 @@ export function createMediaDemoReport(record: MediaDemoRecord): MediaDemoReportV
     sha256: record.sha256,
     claims: [claim],
     mediaDemo: record,
+    demoNotice: MEDIA_DEMO_NOTICE,
     report: {
       label: scenario.label,
       summary: `${scenario.summary} File: "${record.fileName}".`,

@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
-import { createMediaDemoReport, isMediaDemoRecord, type MediaDemoRecord } from "../lib/client/media-demo.ts";
+import {
+  createMediaDemoReport,
+  isMediaDemoRecord,
+  MEDIA_DEMO_KINDS,
+  MEDIA_DEMO_NOTICE,
+  type MediaDemoRecord,
+} from "../lib/client/media-demo.ts";
 
 const record = (kind: MediaDemoRecord["kind"]): MediaDemoRecord => ({
   id: "media-demo-123e4567-e89b-12d3-a456-426614174000",
@@ -39,4 +46,22 @@ test("media demo records reject unsafe IDs, invalid file details, and oversized 
   expect(isMediaDemoRecord({ ...valid, sha256: "not-a-hash" })).toBe(false);
   expect(isMediaDemoRecord({ ...valid, caption: "x".repeat(501) })).toBe(false);
   expect(isMediaDemoRecord({ ...valid, sizeBytes: 0 })).toBe(false);
+});
+
+test("every media demo scenario carries an explicit demonstration notice stating the file was not examined", () => {
+  for (const kind of MEDIA_DEMO_KINDS) {
+    const view = createMediaDemoReport(record(kind));
+    expect(view.demoNotice).toBe(MEDIA_DEMO_NOTICE);
+    expect(view.demoNotice.toLowerCase()).toContain("demonstration");
+    expect(view.demoNotice.toLowerCase()).toContain("your file was not examined");
+  }
+});
+
+test("ReportView renders the media demo notice before the label chip and gates the chip on it", () => {
+  const src = readFileSync(new URL("../components/ReportView.tsx", import.meta.url), "utf8");
+  const noticeIndex = src.indexOf('data-media-demo-notice="true"');
+  const verdictIndex = src.indexOf('<p className="verdict" data-label={r.label}>');
+  expect(noticeIndex).toBeGreaterThan(-1);
+  expect(verdictIndex).toBeGreaterThan(noticeIndex);
+  expect(src).toContain("const canShowVerdict = !view.mediaDemo || mediaDemoNotice.length > 0;");
 });

@@ -21,6 +21,7 @@ type View = {
   report?: Report;
   tokens?: number; // only present when the server is running in dev mode
   mediaDemo?: MediaDemoRecord;
+  demoNotice?: string;
 };
 
 const STEPS: { key: Step; text: string }[] = [
@@ -131,8 +132,9 @@ export function ReportView({ id }: { id: string }) {
   async function copySummary() {
     if (!view?.report) return;
     const strength = view.report.strength ? ` (${STRENGTH_WORD[view.report.strength].toLowerCase()})` : "";
+    const prefix = view.mediaDemo ? "Demonstration (your file was not examined) — " : "";
     const attribution = view.mediaDemo ? "Simulated example by FAKT" : "Automated check by FAKT";
-    const text = `${LABELS[view.report.label]}${strength}: ${view.report.summary}\n${attribution}, not a guarantee. Sources: ${window.location.href}`;
+    const text = `${prefix}${LABELS[view.report.label]}${strength}: ${view.report.summary}\n${attribution}, not a guarantee. Sources: ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(text);
       announce("Summary copied.");
@@ -275,30 +277,31 @@ export function ReportView({ id }: { id: string }) {
   const references = allEvidence.filter((e) => e.reference).length;
   const ruled = r.perClaim.filter((pc) => pc.weighing?.adjusted).length;
 
+  const mediaDemoNotice = view.mediaDemo ? view.demoNotice?.trim() ?? "" : "";
+  const canShowVerdict = !view.mediaDemo || mediaDemoNotice.length > 0;
+
   return wrap(
     <article className="stack-lg">
-      {view.mediaDemo ? (
-        <div className="callout" role="note">
-          <IconInfo />
-          <p>
-            Simulated demo only. The file was not analyzed and these prebuilt findings and sample sources do not describe your file.
-            No live source checks were run.
-          </p>
-        </div>
-      ) : null}
-
       <header className="panel report-head" data-label={r.label}>
         <div className="row-between">
-          <p className="kicker">Assessment</p>
+          <p className="kicker">{view.mediaDemo ? "Demonstration" : "Assessment"}</p>
           <p className="t-small">Checked <time dateTime={r.checkedAt}>{checkedOn}</time></p>
         </div>
-        <div className="row">
-          <p className="verdict" data-label={r.label}>
-            <LabelGlyph label={r.label} size={20} />
-            <span>{LABELS[r.label]}</span>
-          </p>
-          {r.strength ? <StrengthMeter strength={r.strength} /> : null}
-        </div>
+        {view.mediaDemo ? (
+          <div className="callout" role="note" data-media-demo-notice="true">
+            <IconInfo />
+            <p>{mediaDemoNotice || "Demonstration: your file was not examined."}</p>
+          </div>
+        ) : null}
+        {canShowVerdict ? (
+          <div className="row">
+            <p className="verdict" data-label={r.label}>
+              <LabelGlyph label={r.label} size={20} />
+              <span>{LABELS[r.label]}</span>
+            </p>
+            {r.strength ? <StrengthMeter strength={r.strength} /> : null}
+          </div>
+        ) : null}
         <h1 className="t-title reading">{r.summary}</h1>
         <section className="stack reading" aria-labelledby="why">
           <h2 id="why" className="t-card-title">Why</h2>
@@ -343,12 +346,14 @@ export function ReportView({ id }: { id: string }) {
             <h2 id="evidence" className="t-heading">Evidence</h2>
             {r.perClaim.map((pc, i) => (
               <div className="card claim-card" data-label={pc.label} key={pc.claimId}>
-                <p className="t-small">Claim {i + 1}</p>
+                <p className="t-small">{view.mediaDemo ? `Sample claim ${i + 1} (demonstration)` : `Claim ${i + 1}`}</p>
                 <h3 className="t-card-title">{claimText.get(pc.claimId) ?? "Claim"}</h3>
-                <p className="verdict verdict-sm" data-label={pc.label}>
-                  <LabelGlyph label={pc.label} size={16} />
-                  <span>{LABELS[pc.label]}</span>
-                </p>
+                {canShowVerdict ? (
+                  <p className="verdict verdict-sm" data-label={pc.label}>
+                    <LabelGlyph label={pc.label} size={16} />
+                    <span>{LABELS[pc.label]}</span>
+                  </p>
+                ) : null}
                 <p className="t-secondary">{pc.note}</p>
                 {pc.weighing ? (
                   <div className="weigh-box">
