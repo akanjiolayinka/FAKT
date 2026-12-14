@@ -148,3 +148,18 @@ test("CheckForm and ReportView preserve recording durationSeconds and use honest
   expect(reportSrc).toContain("Attached recording");
   expect(reportSrc.toLowerCase()).toContain("tags checked, fingerprinted and discarded; the sound and picture were not examined");
 });
+
+test("CheckForm and ReportView support opt-in media text extraction and report provenance", () => {
+  const checkSrc = readFileSync(new URL("../components/CheckForm.tsx", import.meta.url), "utf8");
+  expect(checkSrc).toContain('fetch("/api/media", { cache: "no-store" })');
+  expect(checkSrc).toContain('fetch("/api/media?text=1"');
+  expect(checkSrc).toContain("extracted: data.extracted");
+  expect(checkSrc).toContain("Get the words from this file");
+  expect(checkSrc).toContain("Automated transcript. Check it before you send.");
+  expect(checkSrc).toContain("Text read from the image automatically. Check it before you send.");
+
+  const reportSrc = readFileSync(new URL("../components/ReportView.tsx", import.meta.url), "utf8");
+  expect(reportSrc).toContain("view.input.textFrom");
+  expect(reportSrc).toContain("view.input.textEdited");
+  expect(reportSrc).toContain("edited before checking");
+});

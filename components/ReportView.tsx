@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LABELS, RECORDING_TYPES, type Claim, type Media, type RecordingType, type Report, type Status, type Step } from "../lib/types.ts";
+import { LABELS, RECORDING_TYPES, type Claim, type ExtractedKind, type Media, type RecordingType, type Report, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
 import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
 import { ProvenanceCard } from "./ProvenanceCard.tsx";
@@ -16,7 +16,15 @@ type View = {
   status: Status;
   step: Step;
   error?: string;
-  input: { kind: "text" | "url"; text?: string; url?: string; truncated: boolean; media?: Media };
+  input: {
+    kind: "text" | "url";
+    text?: string;
+    url?: string;
+    truncated: boolean;
+    media?: Media;
+    textFrom?: ExtractedKind;
+    textEdited?: boolean;
+  };
   sha256: string;
   claims: Claim[];
   report?: Report;
@@ -443,7 +451,17 @@ export function ReportView({ id }: { id: string }) {
                 {view.mediaDemo.caption ? <p className="sent-text">{view.mediaDemo.caption}</p> : <p className="t-small">No optional caption was entered.</p>}
               </div>
             ) : (
-              <p className="sent-text">{view.input.kind === "url" ? view.input.url : view.input.text}</p>
+              <div className="stack">
+                {view.input.textFrom ? (
+                  <p className="t-small" data-text-from={view.input.textFrom}>
+                    {view.input.textFrom === "transcript"
+                      ? "Automated transcript from the attached recording"
+                      : "Text read automatically from the attached image"}
+                    {view.input.textEdited ? " (edited before checking)." : "."}
+                  </p>
+                ) : null}
+                <p className="sent-text">{view.input.kind === "url" ? view.input.url : view.input.text}</p>
+              </div>
             )}
           </section>
 

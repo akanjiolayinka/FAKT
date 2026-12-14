@@ -6,7 +6,7 @@ import { IconAlert, IconCheck, IconDot, IconRing } from "./Icons.tsx";
 import { ProvenanceCard } from "./ProvenanceCard.tsx";
 import { saveHistory } from "../lib/client/history.ts";
 import { saveMediaDemoRecord, type MediaDemoKind } from "../lib/client/media-demo.ts";
-import { RECORDING_TYPES, type Media, type RecordingType } from "../lib/types.ts";
+import { RECORDING_TYPES, type ExtractedKind, type Media, type RecordingType } from "../lib/types.ts";
 
 const EXAMPLES = [
   "Voter registration closes on 30 June at 5pm. Share with everyone!",
@@ -17,6 +17,7 @@ const EXAMPLES = [
 
 const SUBMIT_TIMEOUT_MS = 15_000;
 const ATTACH_TIMEOUT_MS = 15_000;
+const EXTRACT_TIMEOUT_MS = 45_000;
 const MEDIA_DEMO_DURATION_MS = 35_000;
 const MEDIA_STEP_INTERVAL_MS = 4_500;
 const MEDIA_CAPTION_MAX_CHARS = 500;
@@ -94,11 +95,38 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
   const [media, setMedia] = useState<Media | null>(null);
   const [mediaReceipt, setMediaReceipt] = useState("");
   const [mediaName, setMediaName] = useState("");
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaError, setMediaError] = useState("");
   const [mediaBusy, setMediaBusy] = useState(false);
+  const [extractBusy, setExtractBusy] = useState(false);
+  const [extractNote, setExtractNote] = useState<{ kind: ExtractedKind; demo: boolean; truncated: boolean } | null>(null);
+  const [extractEmpty, setExtractEmpty] = useState(false);
+  const [mediaCaps, setMediaCaps] = useState<{ transcribe: boolean; imageText: boolean; demo: boolean }>({
+    transcribe: false,
+    imageText: false,
+    demo: false,
+  });
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/media", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { transcribe?: boolean; imageText?: boolean; demo?: boolean } | null) => {
+        if (!alive || !data) return;
+        setMediaCaps({
+          transcribe: Boolean(data.transcribe),
+          imageText: Boolean(data.imageText),
+          demo: Boolean(data.demo),
+        });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   async function attach(file: File | undefined) {
     setMediaError("");
+    setExtractNote(null);
+    setExtractEmpty(false);
     if (!file) return;
     setMediaBusy(true);
     try {
@@ -107,6 +135,7 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
       if (!res.ok || !data.sha256 || !data.receipt) {
         setMedia(null);
         setMediaReceipt("");
+        setMediaFile(null);
         setMediaError(data.error ?? "We could not read that file.");
       } else {
         setMedia({
@@ -116,14 +145,61 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
           removed: data.removed ?? [],
           ...(data.provenance ? { provenance: data.provenance } : {}),
           ...(data.durationSeconds !== undefined ? { durationSeconds: data.durationSeconds } : {}),
+          ...(data.extracted ? { extracted: data.extracted } : {}),
         });
         setMediaReceipt(data.receipt);
         setMediaName(file.name.slice(0, 80));
+        setMediaFile(file);
       }
     } catch (e) {
       setMediaError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
     }
     setMediaBusy(false);
+  }
+
+  async function extractWords() {
+    if (!mediaFile || !media || extractBusy) return;
+    setMediaError("");
+    setExtractEmpty(false);
+    setExtractBusy(true);
+    try {
+      const res = await fetch("/api/media?text=1", {
+        method: "POST",
+        body: mediaFile,
+        signal: AbortSignal.timeout(EXTRACT_TIMEOUT_MS),
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<Media> & {
+        error?: string;
+        receipt?: string;
+        words?: { kind: ExtractedKind; text: string; truncated: boolean; demo: boolean };
+      };
+      if (!res.ok || !data.sha256 || !data.receipt) {
+        setMediaError(data.error ?? "We could not get the words from that file. You can type the message instead.");
+      } else {
+        setMedia({
+          type: data.type!,
+          sha256: data.sha256,
+          cleanedSha256: data.cleanedSha256!,
+          removed: data.removed ?? [],
+          ...(data.provenance ? { provenance: data.provenance } : {}),
+          ...(data.durationSeconds !== undefined ? { durationSeconds: data.durationSeconds } : {}),
+          ...(data.extracted ? { extracted: data.extracted } : {}),
+        });
+        setMediaReceipt(data.receipt);
+        if (data.words?.text) {
+          setText(data.words.text);
+          setError("");
+          setExtractNote({ kind: data.words.kind, demo: data.words.demo, truncated: data.words.truncated });
+          fieldRef.current?.focus();
+        } else {
+          setExtractNote(null);
+          setExtractEmpty(true);
+        }
+      }
+    } catch (e) {
+      setMediaError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
+    }
+    setExtractBusy(false);
   }
   const fieldRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -211,6 +287,15 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
                     <p className="counter" data-near-limit={text.length >= maxChars}>{text.length}/{maxChars}</p>
                   ) : null}
                 </div>
+                {extractNote ? (
+                  <p className="help" role="status" aria-live="polite" data-extracted-note="true">
+                    {extractNote.kind === "transcript"
+                      ? "Automated transcript. Check it before you send."
+                      : "Text read from the image automatically. Check it before you send."}
+                    {extractNote.truncated ? " Only the first part was kept." : ""}
+                    {extractNote.demo ? " Demo text only, not read from your file." : ""}
+                  </p>
+                ) : null}
               </>
             ) : (
               <>
@@ -280,11 +365,32 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
                           heading={isRecordingMedia(media) ? "Origin tags in this recording" : "Origin tags in this image"}
                         />
                       ) : null}
-                      <div>
+                      {extractEmpty ? (
+                        <p className="t-small">No readable words were found in that file. You can type the message above instead.</p>
+                      ) : null}
+                      <div className="row">
+                        {mediaFile && (isRecordingMedia(media) ? mediaCaps.transcribe : mediaCaps.imageText) ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={extractBusy}
+                            onClick={() => { void extractWords(); }}
+                          >
+                            {extractBusy ? "Reading the words\u2026" : "Get the words from this file"}
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           className="btn btn-secondary"
-                          onClick={() => { setMedia(null); setMediaReceipt(""); fileRef.current?.focus(); }}
+                          disabled={extractBusy}
+                          onClick={() => {
+                            setMedia(null);
+                            setMediaReceipt("");
+                            setMediaFile(null);
+                            setExtractNote(null);
+                            setExtractEmpty(false);
+                            fileRef.current?.focus();
+                          }}
                         >
                           {isRecordingMedia(media) ? "Remove recording" : "Remove image"}
                         </button>
