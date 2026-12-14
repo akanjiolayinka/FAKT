@@ -42,6 +42,9 @@ const ELECTORAL_AND_FACTCHECK_DOMAINS = [
   "checkyourfact.com",
   "leadstories.com",
   "pesacheck.org",
+  // Nigerian fact-checkers (IFCN signatories or established newsroom desks).
+  "factcheckhub.com",
+  "icirnigeria.org",
   "elections.demo.example",
   "factcheck.demo.example",
 ];
@@ -60,6 +63,18 @@ const WIRE_AND_MAJOR_NEWS_DOMAINS = [
   "premiumtimesng.com",
   "channelstv.com",
   "punchng.com",
+  // Established Nigerian newsrooms.
+  "thecable.ng",
+  "guardian.ng",
+  "vanguardngr.com",
+  "dailytrust.com",
+  "thisdaylive.com",
+  "businessday.ng",
+  "leadership.ng",
+  "tribuneonlineng.com",
+  "sunnewsonline.com",
+  "arise.tv",
+  "nannews.ng",
 ];
 
 const DEMO_NEWS_DOMAINS = ["news.demo.example"];

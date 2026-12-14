@@ -307,3 +307,13 @@ test("a citation of the official fact by its heading counts only when the claim 
   const made = buildReport(raw.replace("OFFICIAL REFERENCE", "INEC website"), c, [news, ref(2)]);
   expect(made.perClaim[0].evidence.some((e) => e.url.startsWith("https://inecnigeria.org"))).toBe(false);
 });
+
+test("Nigerian fact-checkers rank with electoral sources and Nigerian newsrooms with major news; lookalikes do not", () => {
+  expect(authorityScore("https://factcheckhub.com/claim")).toBe(4);
+  expect(authorityScore("https://www.icirnigeria.org/x")).toBe(4);
+  expect(authorityScore("https://dubawa.org/x")).toBe(4);
+  expect(authorityScore("https://www.thecable.ng/x")).toBe(3);
+  expect(authorityScore("https://dailytrust.com/x")).toBe(3);
+  expect(authorityScore("https://thecable.ng.evil.example/x")).toBe(1);
+  expect(authorityScore("https://dubawa.blogspot.com/x")).toBe(0);
+});
