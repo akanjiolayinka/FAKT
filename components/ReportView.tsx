@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LABELS, RECORDING_TYPES, type Claim, type ExtractedKind, type Media, type RecordingType, type Report, type Status, type Step } from "../lib/types.ts";
+import { LABELS, RECORDING_TYPES, type Claim, type ExtractedKind, type Media, type RecordingType, type Report, type Review, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
 import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
 import { ProvenanceCard } from "./ProvenanceCard.tsx";
@@ -29,6 +29,7 @@ type View = {
   claims: Claim[];
   report?: Report;
   tokens?: number; // only present when the server is running in dev mode
+  review?: Review;
   mediaDemo?: MediaDemoRecord;
   demoNotice?: string;
 };
@@ -79,6 +80,8 @@ export function ReportView({ id }: { id: string }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deleteToken, setDeleteToken] = useState<string | undefined>(undefined);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   // Read after mount, like HistoryList: the server render has no localStorage, so this
@@ -172,6 +175,28 @@ export function ReportView({ id }: { id: string }) {
     } catch {
       announce("Copy is not available here.");
     }
+  }
+
+  async function requestHumanReview() {
+    if (!view || reviewBusy) return;
+    setReviewBusy(true);
+    setReviewError("");
+    try {
+      const res = await fetch(`/api/investigations/${id}/review`, {
+        method: "POST",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      const data = (await res.json().catch(() => ({}))) as { review?: Review; error?: string };
+      if (!res.ok || !data.review) {
+        setReviewError(data.error ?? "We could not request a human review right now.");
+      } else {
+        setView((prev) => (prev ? { ...prev, review: data.review } : prev));
+        announce("Human review requested.");
+      }
+    } catch (e) {
+      setReviewError(timeoutMessage(e, "We could not reach FAKT. Check your connection and try again."));
+    }
+    setReviewBusy(false);
   }
 
   function openDelete() {
@@ -340,6 +365,32 @@ export function ReportView({ id }: { id: string }) {
             <span>The rules changed the first AI assessment on {ruled === 1 ? "one claim" : `${ruled} claims`} after weighing the sources. See the evidence below.</span>
           </p>
         ) : null}
+        {view.review?.status === "requested" ? (
+          <div className="callout" role="note" data-review-status="requested">
+            <LabelGlyph label="review" size={20} />
+            <p>
+              <strong>Under human review.</strong>{" "}
+              {view.review.auto
+                ? "Queued automatically because the evidence was thin or the rules adjusted the first label."
+                : "A person has been asked to check this report."}{" "}
+              Requested <time dateTime={view.review.requestedAt}>{formatDate(view.review.requestedAt)}</time>.
+            </p>
+          </div>
+        ) : view.review?.status === "reviewed" ? (
+          <div className="callout callout-rule" role="note" data-review-status="reviewed">
+            <IconCheck size={20} />
+            <div className="stack">
+              <p>
+                <strong>Reviewed by a person</strong>{" "}
+                {view.review.reviewedAt ? <>on <time dateTime={view.review.reviewedAt}>{formatDate(view.review.reviewedAt)}</time></> : null}.{" "}
+                {view.review.previousLabel
+                  ? `Label changed from "${LABELS[view.review.previousLabel]}" to "${LABELS[r.label]}".`
+                  : `Label confirmed as "${LABELS[r.label]}".`}
+              </p>
+              {view.review.note ? <p className="t-secondary">{view.review.note}</p> : null}
+            </div>
+          </div>
+        ) : null}
         {view.mediaDemo ? (
           <p className="guarantee">
             <strong>This is not a real assessment.</strong> The prebuilt example is not evidence about the file you selected.
@@ -350,7 +401,13 @@ export function ReportView({ id }: { id: string }) {
         <div className="row" role="group" aria-label="Report actions">
           <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
           <Link className="btn btn-secondary" href="/check">Check another</Link>
+          {!view.mediaDemo && !r.demo && !view.review ? (
+            <button type="button" className="btn btn-secondary" disabled={reviewBusy} onClick={() => { void requestHumanReview(); }}>
+              {reviewBusy ? "Requesting\u2026" : "Ask a person to review this"}
+            </button>
+          ) : null}
         </div>
+        {reviewError ? <p className="error-text" role="alert"><IconAlert size={18} /> <span>{reviewError}</span></p> : null}
         <p className="t-small" role="status" aria-live="polite">{notice}</p>
       </header>
 

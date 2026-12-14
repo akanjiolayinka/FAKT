@@ -163,3 +163,19 @@ test("CheckForm and ReportView support opt-in media text extraction and report p
   expect(reportSrc).toContain("view.input.textEdited");
   expect(reportSrc).toContain("edited before checking");
 });
+
+test("ReportView and ReviewQueue wire human review states and sessionStorage-only reviewer auth", () => {
+  const reportSrc = readFileSync(new URL("../components/ReportView.tsx", import.meta.url), "utf8");
+  expect(reportSrc).toContain("Ask a person to review this");
+  expect(reportSrc).toContain("/api/investigations/${id}/review");
+  expect(reportSrc).toContain('data-review-status="requested"');
+  expect(reportSrc).toContain('data-review-status="reviewed"');
+  expect(reportSrc).toContain("view.review.previousLabel");
+
+  const queueSrc = readFileSync(new URL("../components/review/ReviewQueue.tsx", import.meta.url), "utf8");
+  expect(queueSrc).toContain('type="password"');
+  expect(queueSrc).toContain("sessionStorage");
+  expect(queueSrc).not.toContain("localStorage");
+  expect(queueSrc).toContain("Authorization: `Bearer ${activeToken}`");
+  expect(queueSrc).toContain("/api/review/${item.id}");
+});
