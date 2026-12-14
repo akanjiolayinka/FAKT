@@ -93,8 +93,22 @@ export type Media = {
   provenance?: Provenance;
   /** Recordings only: whole seconds, read from the container header. Covered by the signed receipt. */
   durationSeconds?: number;
+  /** Set when the person asked for the file's words. Signed, so the report can say whether the text was edited. */
+  extracted?: Extracted;
 };
-export type Input = { kind: "text" | "url"; text?: string; url?: string; truncated?: boolean; media?: Media };
+export type ExtractedKind = "transcript" | "image_text";
+export type Extracted = { kind: ExtractedKind; sha256: string; chars: number };
+export type Input = {
+  kind: "text" | "url";
+  text?: string;
+  url?: string;
+  truncated?: boolean;
+  media?: Media;
+  /** The message came from the attached file's words (set by the server from the signed receipt). */
+  textFrom?: ExtractedKind;
+  /** The person changed the automated text before sending it. */
+  textEdited?: boolean;
+};
 
 export type Investigation = {
   id: string;

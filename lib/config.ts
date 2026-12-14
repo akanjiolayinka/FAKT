@@ -32,6 +32,16 @@ export function getConfig() {
     /** Optional Google Verify AI detector (images only, by Google allowlist). Server-side only. */
     googleProjectId: process.env.GOOGLE_CLOUD_PROJECT_ID?.trim() ?? "",
     googleServiceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "",
+    /** Speech-to-text for recordings. Off when no model is set. Defaults to the LLM endpoint and key. */
+    transcribeModel: process.env.TRANSCRIBE_MODEL?.trim() ?? "",
+    transcribeBaseUrl: (process.env.TRANSCRIBE_BASE_URL || process.env.LLM_BASE_URL || "").trim(),
+    transcribeApiKey: (process.env.TRANSCRIBE_API_KEY || process.env.LLM_API_KEY || "").trim(),
+    /** A chat model that accepts images, to read the words in screenshots. Off when no model is set. */
+    visionModel: process.env.VISION_MODEL?.trim() ?? "",
+    visionBaseUrl: (process.env.VISION_BASE_URL || process.env.LLM_BASE_URL || "").trim(),
+    visionApiKey: (process.env.VISION_API_KEY || process.env.LLM_API_KEY || "").trim(),
+    dailyTranscribeSeconds: int("DAILY_TRANSCRIBE_SECONDS", 7200),
+    dailyImageTextCalls: int("DAILY_IMAGE_TEXT_CALLS", 500),
     maxClaims: int("MAX_CLAIMS", 3),
     maxSourcesPerClaim: int("MAX_SOURCES_PER_CLAIM", 4),
     maxInputChars: int("MAX_INPUT_CHARS", 4000),

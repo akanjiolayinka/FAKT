@@ -1,0 +1,62 @@
+import { ProviderError } from "./llm.ts";
+
+/** Turns a short recording into text. The text is untrusted data, like any message. */
+export interface Transcriber {
+  transcribe(audio: Uint8Array, format: string): Promise<{ text: string }>;
+}
+
+export function transcriptionEndpoint(baseUrl: string): string {
+  const b = baseUrl.trim().replace(/\/+$/, "").replace(/\/chat\/completions$/i, "");
+  return /\/audio\/transcriptions$/i.test(b) ? b : `${b}/audio/transcriptions`;
+}
+
+const EXT: Record<string, string> = { mp4: "mp4", webm: "webm", ogg: "ogg", wav: "wav" };
+
+/** Any OpenAI-compatible speech-to-text endpoint (Groq Whisper by default), called with plain fetch. */
+export class OpenAiCompatibleTranscriber implements Transcriber {
+  constructor(
+    private baseUrl: string,
+    private apiKey: string,
+    private model: string,
+    private timeoutMs = 60_000,
+  ) {}
+
+  async transcribe(audio: Uint8Array, format: string): Promise<{ text: string }> {
+    const form = new FormData();
+    // The name only tells the provider the container; the content was already identified by its bytes.
+    form.append("file", new Blob([audio as Uint8Array<ArrayBuffer>]), `recording.${EXT[format] ?? "bin"}`);
+    form.append("model", this.model);
+    form.append("response_format", "json");
+    form.append("temperature", "0");
+    let res: Response;
+    try {
+      res = await fetch(transcriptionEndpoint(this.baseUrl), {
+        method: "POST",
+        headers: { authorization: `Bearer ${this.apiKey}` },
+        body: form,
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (e) {
+      const name = (e as { name?: string })?.name;
+      throw new ProviderError(name === "TimeoutError" || name === "AbortError" ? "stt_timeout" : "stt_network");
+    }
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      throw new ProviderError(`stt_http_${res.status}`);
+    }
+    let data: { text?: unknown };
+    try {
+      data = (await res.json()) as typeof data;
+    } catch {
+      throw new ProviderError("stt_bad_json");
+    }
+    return { text: typeof data?.text === "string" ? data.text : "" };
+  }
+}
+
+/** Demo and tests: a fixed transcript that matches a demo claim, so the rest of the check runs offline. */
+export class FakeTranscriber implements Transcriber {
+  async transcribe(): Promise<{ text: string }> {
+    return { text: "Demo transcript. Please share this: polling day has been moved to a different date." };
+  }
+}

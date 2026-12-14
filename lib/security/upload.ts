@@ -9,6 +9,8 @@ export type Inspected = {
   sha256: string; // fingerprint of the file exactly as received
   cleanedSha256: string; // fingerprint after hidden data is removed
   removed: string[];
+  /** The copy with hidden data removed. Kept in memory only, for reading the words if asked. */
+  cleaned: Uint8Array;
 };
 
 export const ALLOWED_MEDIA_REMOVED = [
@@ -171,7 +173,7 @@ export function inspectImage(b: Uint8Array, maxBytes: number): Inspected {
   const type = detectType(b);
   if (!type) throw new UploadError("Only JPEG, PNG and WebP images can be added.");
   const { out, removed } = stripMetadata(b, type);
-  return { type, bytes: b.length, sha256: sha256Hex(b), cleanedSha256: sha256Hex(out), removed: [...removed] };
+  return { type, bytes: b.length, sha256: sha256Hex(b), cleanedSha256: sha256Hex(out), removed: [...removed], cleaned: out };
 }
 
 const RECEIPT_TTL_MS = 30 * 60 * 1000;
@@ -186,7 +188,8 @@ function receiptKey(): Buffer {
 
 function receiptPayload(media: Media, expiresAt: number): string {
   const provenance = media.provenance ? JSON.stringify(canonicalProvenance(media.provenance)) : "";
-  return [media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), provenance, String(media.durationSeconds ?? ""), String(expiresAt)].join("\n");
+  const extracted = media.extracted ? `${media.extracted.kind}:${media.extracted.sha256}:${media.extracted.chars}` : "";
+  return [media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), provenance, String(media.durationSeconds ?? ""), extracted, String(expiresAt)].join("\n");
 }
 
 /** Signs inspected media metadata so POST /api/investigations can verify it came from POST /api/media. */

@@ -3,6 +3,8 @@ import { OpenAiCompatibleLlm } from "./providers/llm.ts";
 import { TavilySearch } from "./providers/search.ts";
 import { GoogleVerifyAi, parseServiceAccount } from "./providers/verifyai.ts";
 import { FakeLlm, FakeSearch, fakeFetchPage } from "./providers/fake.ts";
+import { FakeTranscriber, OpenAiCompatibleTranscriber, type Transcriber } from "./providers/transcribe.ts";
+import { FakeImageReader, OpenAiCompatibleImageReader, type ImageReader } from "./providers/vision.ts";
 import { RateLimiter, SpendCap } from "./security/ratelimit.ts";
 import { safeFetchText } from "./security/ssrf.ts";
 import { getStore } from "./store.ts";
@@ -21,6 +23,9 @@ const g = globalThis as unknown as {
   __faktLlm?: CachedLlm;
   __faktSearch?: CachedSearch;
   __faktDetector?: { key: string; client: GoogleVerifyAi };
+  __faktTextLimiter?: RateLimiter;
+  __faktSttCap?: SpendCap;
+  __faktOcrCap?: SpendCap;
 };
 
 export function getLimiter(): RateLimiter {
@@ -89,4 +94,30 @@ export function getDetector(cfg: Config = getConfig()): GoogleVerifyAi | null {
   if (!account) return null;
   g.__faktDetector = { key, client: new GoogleVerifyAi(cfg.googleProjectId, account) };
   return g.__faktDetector.client;
+}
+/** Reading a file's words is costlier than a check, so it has its own, tighter bucket: 4, then one a minute. */
+export function getTextLimiter(): RateLimiter {
+  g.__faktTextLimiter ??= new RateLimiter(4, 1 / 60);
+  return g.__faktTextLimiter;
+}
+
+/** Daily caps: seconds of audio sent for transcription, and images sent to be read. */
+export function getTextCaps(cfg: Config = getConfig()): { stt: SpendCap; ocr: SpendCap } {
+  g.__faktSttCap ??= new SpendCap(cfg.dailyTranscribeSeconds);
+  g.__faktOcrCap ??= new SpendCap(cfg.dailyImageTextCalls);
+  return { stt: g.__faktSttCap, ocr: g.__faktOcrCap };
+}
+
+/** Speech-to-text, or null when not set up. Demo mode uses a fixed transcript and calls nothing. */
+export function getTranscriber(cfg: Config = getConfig()): Transcriber | null {
+  if (cfg.mode === "fake") return new FakeTranscriber();
+  if (!cfg.transcribeModel || !cfg.transcribeBaseUrl || !cfg.transcribeApiKey) return null;
+  return new OpenAiCompatibleTranscriber(cfg.transcribeBaseUrl, cfg.transcribeApiKey, cfg.transcribeModel);
+}
+
+/** Screenshot reader, or null when not set up. Demo mode uses fixed text and calls nothing. */
+export function getImageReader(cfg: Config = getConfig()): ImageReader | null {
+  if (cfg.mode === "fake") return new FakeImageReader();
+  if (!cfg.visionModel || !cfg.visionBaseUrl || !cfg.visionApiKey) return null;
+  return new OpenAiCompatibleImageReader(cfg.visionBaseUrl, cfg.visionApiKey, cfg.visionModel);
 }
