@@ -82,6 +82,7 @@ export function ReportView({ id }: { id: string }) {
   const [deleteToken, setDeleteToken] = useState<string | undefined>(undefined);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState("");
+  const [reviewEnabled, setReviewEnabled] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   // Read after mount, like HistoryList: the server render has no localStorage, so this
@@ -89,6 +90,17 @@ export function ReportView({ id }: { id: string }) {
   useEffect(() => {
     setDeleteToken(getDeleteToken(id));
   }, [id]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/health", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { features?: { review?: boolean } } | null) => {
+        if (alive && data?.features?.review) setReviewEnabled(true);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const load = useCallback(async () => {
     if (id.startsWith("media-demo-")) {
@@ -401,7 +413,7 @@ export function ReportView({ id }: { id: string }) {
         <div className="row" role="group" aria-label="Report actions">
           <button type="button" className="btn btn-primary" onClick={copySummary}>Copy summary</button>
           <Link className="btn btn-secondary" href="/check">Check another</Link>
-          {!view.mediaDemo && !r.demo && !view.review ? (
+          {reviewEnabled && !view.mediaDemo && !r.demo && !view.review ? (
             <button type="button" className="btn btn-secondary" disabled={reviewBusy} onClick={() => { void requestHumanReview(); }}>
               {reviewBusy ? "Requesting\u2026" : "Ask a person to review this"}
             </button>
