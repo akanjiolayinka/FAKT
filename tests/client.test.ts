@@ -179,3 +179,11 @@ test("ReportView and ReviewQueue wire human review states and sessionStorage-onl
   expect(queueSrc).toContain("Authorization: `Bearer ${activeToken}`");
   expect(queueSrc).toContain("/api/review/${item.id}");
 });
+
+test("ChatChannels reads public handles from GET /api/messaging and hides unconfigured bots", () => {
+  const chatSrc = readFileSync(new URL("../app/chat/ChatChannels.tsx", import.meta.url), "utf8");
+  expect(chatSrc).toContain('fetch("/api/messaging", { cache: "no-store" })');
+  expect(chatSrc).toContain("https://t.me/");
+  expect(chatSrc).toContain("https://wa.me/");
+  expect(chatSrc).toContain("Chat bots are not active on this server yet");
+});
