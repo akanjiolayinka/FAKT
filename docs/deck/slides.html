@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FAKT — AI4Elections Hackathon 2026 Deck</title>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      src: url("../../public/fonts/inter-latin-wght.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Space Grotesk";
+      src: url("../../public/fonts/space-grotesk-latin-wght.woff2") format("woff2");
+      font-weight: 300 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      --bg: #f7f7f5;
+      --surface: #ffffff;
+      --hairline: #e1e3e6;
+      --text: #0f1b2d;
+      --text-2: #475467;
+      --text-3: #5b6678;
+      --brand: #15803d;
+      --brand-soft: #e7f4ec;
+      --band-bg: #0f1b2d;
+      --band-text: #ffffff;
+      --band-text-2: #b4bfce;
+      --band-line: #2c3b52;
+      --band-accent: #4fd1c5;
+      --chip-ok: #15803d;
+      --chip-bad: #b42318;
+      --chip-warn: #e0a12e;
+      --chip-neutral: #dfe4ea;
+      --chip-info: #1d5fd1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: #1c2433;
+      color: var(--text);
+      font-family: "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
+    .slide {
+      width: 1280px;
+      height: 720px;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+      padding: 56px 68px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-after: always;
+      break-after: page;
+    }
+    .slide.dark {
+      background: var(--band-bg);
+      color: var(--band-text);
+    }
+    .slide.dark .t-sub { color: var(--band-text-2); }
+    .slide.dark .kicker { color: var(--band-accent); }
+    .slide.dark .foot { color: var(--band-text-2); border-top-color: var(--band-line); }
+    .kicker {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--brand);
+      margin-bottom: 12px;
+    }
+    h1, h2, h3 {
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.06;
+    }
+    .t-hero { font-size: 64px; letter-spacing: -0.035em; line-height: 1.02; }
+    .t-title { font-size: 44px; }
+    .t-sub { font-size: 19px; line-height: 1.48; color: var(--text-2); max-width: 780px; }
+    .head { display: flex; flex-direction: column; gap: 10px; }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 24px;
+      font-weight: 600;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: stretch; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgb(15 27 45 / 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slide.dark .card {
+      background: rgb(255 255 255 / 0.05);
+      border-color: var(--band-line);
+      box-shadow: none;
+    }
+    .card h3 { font-size: 20px; line-height: 1.2; }
+    .card p { font-size: 15.5px; line-height: 1.48; color: var(--text-2); }
+    .slide.dark .card p { color: var(--band-text-2); }
+    .big-num {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 56px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--brand);
+      line-height: 1;
+    }
+    .slide.dark .big-num { color: var(--band-accent); }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      width: fit-content;
+    }
+    .chip-ok { background: var(--chip-ok); color: #fff; }
+    .chip-bad { background: var(--chip-bad); color: #fff; }
+    .chip-warn { background: var(--chip-warn); color: #0f1b2d; }
+    .chip-neutral { background: var(--chip-neutral); color: #0f1b2d; }
+    .chip-info { background: var(--chip-info); color: #fff; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 500;
+      border: 1px solid var(--band-line);
+      background: rgb(255 255 255 / 0.07);
+      color: #fff;
+    }
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+      font-size: 13px;
+      color: var(--text-3);
+    }
+    .shot-frame {
+      background: #fff;
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgb(15 27 45 / 0.12);
+    }
+    .shot-frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+    .phone-frame {
+      width: 245px;
+      height: 455px;
+      border: 6px solid #0f1b2d;
+      border-radius: 26px;
+      overflow: hidden;
+      background: #f7f7f5;
+      box-shadow: 0 12px 32px rgb(15 27 45 / 0.18);
+    }
+    .phone-frame img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+    .chat-box {
+      background: #e9f2ec;
+      border: 1px solid #c9dfd1;
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .bubble {
+      max-width: 86%;
+      padding: 14px 18px;
+      border-radius: 14px;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .bubble.in { background: #ffffff; align-self: flex-start; border: 1px solid var(--hairline); }
+    .bubble.out { background: #0f1b2d; color: #ffffff; align-self: flex-end; }
+    .bubble .meta { font-size: 12px; opacity: 0.72; margin-bottom: 4px; display: block; }
+    table.metrics {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    table.metrics th, table.metrics td {
+      text-align: left;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 15.5px;
+    }
+    table.metrics tr:last-child td { border-bottom: none; }
+    table.metrics th { background: #efefeb; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-3); }
+    table.metrics td:first-child { font-weight: 600; color: var(--text); width: 34%; }
+    table.metrics td:last-child { color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .list-clean { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+    .list-clean li {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--text-2);
+    }
+    .slide.dark .list-clean li { color: var(--band-text-2); }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--brand);
+      margin-top: 7px;
+      flex: 0 0 auto;
+    }
+    .slide.dark .dot { background: var(--band-accent); }
+    .tag-today {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+    .tag-next {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.12);
+      color: var(--band-accent);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SLIDE 1: COVER (No INEC emblem) -->
+  <section class="slide dark">
+    <div class="brand-row">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#15803d"/>
+        <path d="M16 5.5 24 8.8v6.7c0 5.3-3.4 9.6-8 11-4.6-1.4-8-5.7-8-11V8.8L16 5.5Z" stroke="#ffffff" stroke-width="2" fill="none"/>
+        <path d="m12.3 16.2 2.5 2.5 5-5.2" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>FAKT</span>
+    </div>
+
+    <div class="head" style="gap: 22px; max-width: 960px;">
+      <p class="kicker">AI4Elections Hackathon 2026</p>
+      <h1 class="t-hero">Investigate. Verify.<br />Know the facts.</h1>
+      <p class="t-sub" style="font-size: 22px; max-width: 760px;">
+        An automated, security-first verifier for electoral claims. Check forwarded messages, links, voice notes and screenshots—and open every source yourself.
+      </p>
+      <div class="pill-row" style="margin-top: 8px;">
+        <span class="pill">Check messages &amp; links</span>
+        <span class="pill">Voice notes (Whisper)</span>
+        <span class="pill">Screenshots (OCR)</span>
+        <span class="pill">Telegram &amp; WhatsApp</span>
+        <span class="pill">Evidence you can open</span>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>AI4Elections Hackathon 2026 · Independent project, not affiliated with INEC.</span>
+      <span>01 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: THE PROBLEM -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">The problem</p>
+      <h2 class="t-title">Electoral lies no longer arrive as plain text.</h2>
+      <p class="t-sub">Misinformation migrates rapidly across WhatsApp broadcasts, voice notes, screenshots and video clips during high-stress election windows.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <p class="big-num">80%</p>
+        <h3>Media-based rumours</h3>
+        <p>The majority of viral electoral misinformation now circulates as images, audio, and video rather than plain text.</p>
+        <p style="font-size: 13px; color: var(--text-3); margin-top: auto;">Source: Google AMMEBA</p>
+      </div>
+      <div class="card">
+        <p class="big-num">54%</p>
+        <h3>Video in Nigeria 2023</h3>
+        <p>More than half of election-period rumours tracked in Nigeria's 2023 cycle involved video clips or recycled footage.</p>
+        <p style="font-size: 13px; color: var(--text-3); margin-top: auto;">Source: Dubawa</p>
+      </div>
+      <div class="card">
+        <p class="big-num">127</p>
+        <h3>Claims checked on election days</h3>
+        <p>Fact-checked across 2023 election days by the 12-organisation Nigeria Fact-checkers' Coalition for 93M registered voters.</p>
+        <p style="font-size: 13px; color: var(--text-3); margin-top: auto;">Source: Nigeria Fact-checkers' Coalition / Dubawa, 2023</p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Problem statement</span>
+      <span>02 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: THE GAP -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">The speed gap</p>
+      <h2 class="t-title">Manual verification cannot outrun a viral forward.</h2>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <p class="big-num">12 hrs</p>
+        <h3>Time to debunk</h3>
+        <p>By the time a formal fact-check publishes, a false announcement about polling dates or locations has already reached millions.</p>
+      </div>
+      <div class="card">
+        <p class="big-num">5–30 min</p>
+        <h3>Human work per claim</h3>
+        <p>Routine checks tie up journalists and election observers cross-referencing official schedules and archives by hand.</p>
+      </div>
+      <div class="card">
+        <p class="big-num">51%</p>
+        <h3>Cannot spot it unaided</h3>
+        <p>Over half of readers struggle to separate authentic official notices from doctored or outdated forwards without tools.</p>
+      </div>
+    </div>
+
+    <div class="card" style="background: #0f1b2d; color: #fff; border-color: #0f1b2d; flex-direction: row; align-items: center; justify-content: space-between; padding: 24px 32px;">
+      <p style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 600; color: #fff;">Forwarding takes five seconds. FAKT closes the gap.</p>
+      <span class="tag-next">Working today</span>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Closing the verification gap</span>
+      <span>03 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: REAL CASE + REAL PHONE SCREENSHOT -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">A real case · Live today</p>
+      <h2 class="t-title">Even true news goes out of date.</h2>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 36px; align-items: center;">
+      <div class="card" style="gap: 18px; padding: 28px;">
+        <ul class="list-clean">
+          <li><span class="dot"></span><span><strong>February 2026:</strong> National newsrooms accurately report INEC has set the presidential election for <strong>20 February 2027</strong>.</span></li>
+          <li><span class="dot"></span><span><strong>Later:</strong> INEC's own official calendar updates the date to <strong>16 January 2027</strong>.</span></li>
+          <li><span class="dot"></span><span><strong>Today:</strong> A voice note circulates: <em>"INEC fixed the presidential election for February 2027, share with everyone."</em></span></li>
+        </ul>
+        <div style="padding: 18px; background: var(--bg); border-radius: 12px; border-left: 4px solid var(--chip-bad); display: flex; flex-direction: column; gap: 8px;">
+          <span class="chip chip-bad">Contradicted by Evidence</span>
+          <p style="color: var(--text); font-weight: 500;">"INEC's official schedule shows the election on 16 January 2027, not February."</p>
+          <p style="font-size: 14px; color: var(--text-2);">Older February news reports are surfaced as outdated context, while INEC's official calendar ranks first with a direct link. <strong>8/8 live runs matched.</strong></p>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+        <div class="phone-frame">
+          <img src="assets/report-phone.png" alt="Real FAKT mobile report at 360px width" />
+        </div>
+        <p style="font-size: 12.5px; color: var(--text-3);">Real FAKT report on a 360 px phone screen</p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Real-world electoral verification</span>
+      <span>04 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: WHAT FAKT DOES -->
+  <section class="slide dark">
+    <div class="head">
+      <p class="kicker">How it works · Working today</p>
+      <h2 class="t-title">The AI reads. Published code decides.</h2>
+      <p class="t-sub">Send a message, link, voice note or screenshot on the web or in chat. Five clear steps from suspicious content to open evidence.</p>
+    </div>
+
+    <div class="grid-5">
+      <div class="card">
+        <p class="big-num" style="font-size: 32px;">01</p>
+        <h3>Get the words</h3>
+        <p>Whisper transcribes voice notes &amp; video; vision reads cleaned screenshots (opt-in).</p>
+      </div>
+      <div class="card">
+        <p class="big-num" style="font-size: 32px;">02</p>
+        <h3>Find claims</h3>
+        <p>One small AI call pulls up to 3 checkable factual assertions and search queries.</p>
+      </div>
+      <div class="card">
+        <p class="big-num" style="font-size: 32px;">03</p>
+        <h3>Gather evidence</h3>
+        <p>Curated INEC facts, Nigerian fact-checkers (Dubawa, Africa Check, FactCheckHub) &amp; newsrooms.</p>
+      </div>
+      <div class="card">
+        <p class="big-num" style="font-size: 32px;">04</p>
+        <h3>Code checks AI</h3>
+        <p>Unretrieved citations are dropped; code weighs tier, recency &amp; independence and lowers thin labels.</p>
+      </div>
+      <div class="card">
+        <p class="big-num" style="font-size: 32px;">05</p>
+        <h3>Report openly</h3>
+        <p>Answer first, 2–4 plain sentences, dated quotes with links, and what could not be checked.</p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Transparent, deterministic-first pipeline</span>
+      <span>05 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: FOUR ANSWERS + DESKTOP SCREENSHOT -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">Honest outcomes · Working today</p>
+      <h2 class="t-title">Four answers, never a bare tick.</h2>
+      <p class="t-sub">Every label is a word plus a shape, never colour alone. Every report states when it was checked, what was checked, and what was not.</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 28px; align-items: center;">
+      <div class="card" style="gap: 14px;">
+        <div style="display: flex; align-items: center; gap: 12px;"><span class="chip chip-ok">Supported</span><span style="font-size: 14.5px; color: var(--text-2);">Reliable evidence backs the claim.</span></div>
+        <div style="display: flex; align-items: center; gap: 12px;"><span class="chip chip-bad">Contradicted</span><span style="font-size: 14.5px; color: var(--text-2);">Authoritative evidence conflicts with it.</span></div>
+        <div style="display: flex; align-items: center; gap: 12px;"><span class="chip chip-warn">Misleading</span><span style="font-size: 14.5px; color: var(--text-2);">Partly true, or missing key context.</span></div>
+        <div style="display: flex; align-items: center; gap: 12px;"><span class="chip chip-neutral">Inconclusive</span><span style="font-size: 14.5px; color: var(--text-2);">Not enough reliable evidence—never guesses.</span></div>
+        <div style="display: flex; align-items: center; gap: 12px;"><span class="chip chip-info">Under Review</span><span style="font-size: 14.5px; color: var(--text-2);">A human reviewer is checking the report.</span></div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="shot-frame" style="height: 415px;">
+          <img src="assets/report-desktop.png" alt="Real FAKT desktop report at 1280px width" />
+        </div>
+        <p style="font-size: 12.5px; color: var(--text-3); text-align: right;">Real FAKT desktop report (1280 px): verdict, weighing bar, verified sources &amp; SHA-256 integrity</p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · WCAG 2.2 AA accessible · 27/27 contrast pairs pass</span>
+      <span>06 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: IN THE CHAT -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">Telegram &amp; WhatsApp · Working today</p>
+      <h2 class="t-title">In the chat, where the claim already is.</h2>
+      <p class="t-sub">Forward a text, link, voice note or screenshot directly to FAKT—no app switch, no account required.</p>
+    </div>
+
+    <div class="grid-2" style="align-items: center;">
+      <div class="chat-box">
+        <div class="bubble in">
+          <span class="meta">Voter · Forwarded voice note (0:14)</span>
+          "Voice note: INEC has moved the presidential election to February 2027, share with everyone."
+        </div>
+        <div class="bubble out" style="background: #334155;">
+          <span class="meta">FAKT Bot</span>
+          Listening to the voice note and checking public sources…
+        </div>
+        <div class="bubble out">
+          <span class="meta">FAKT Bot · 3.2 seconds later</span>
+          <strong>CONTRADICTED BY EVIDENCE</strong><br />
+          I checked what was said in the voice note: INEC's official calendar fixes the presidential election for 16 January 2027, not February.<br />
+          <span style="color: #4fd1c5; text-decoration: underline;">fakt.app/report/x9K2…</span>
+        </div>
+      </div>
+
+      <div class="card" style="gap: 18px; padding: 28px;">
+        <p class="big-num">53%</p>
+        <h3>of Nigerian online news users get news on WhatsApp</h3>
+        <p>Both Telegram and WhatsApp Cloud API webhooks share one verified handler—signature-checked, private chats only, and chat IDs stored solely as one-way hashes.</p>
+        <p style="font-size: 13px; color: var(--text-3); margin-top: auto;">Source: Reuters Institute Digital News Report 2025</p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · /chat &amp; messaging webhooks</span>
+      <span>07 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: PEOPLE IN THE LOOP -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">Human review · Working today</p>
+      <h2 class="t-title">People in the loop when stakes are high.</h2>
+      <p class="t-sub">Automation handles the volume; human reviewers step in when readers ask or when the rules flag thin or contested evidence.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <span class="tag-today">Reader action</span>
+        <h3>Ask a person to review this</h3>
+        <p>Any reader can request a human check on a finished report with one tap—rate-limited and idempotent so it cannot be spammed.</p>
+      </div>
+      <div class="card">
+        <span class="tag-today">Auto-queue</span>
+        <h3>FAKT flags its own weak spots</h3>
+        <p>Reports are queued automatically whenever the weighing rules had to downgrade the AI's label, or when a firm answer rests on limited evidence.</p>
+      </div>
+      <div class="card">
+        <span class="tag-today">Transparent record</span>
+        <h3>Reviewer notes stay visible</h3>
+        <p>Reviewers sign in on <code>/review</code> with a bearer key (sessionStorage only) and confirm or change the label with a note. The original automated label stays visible beside it.</p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Human-in-the-loop accountability</span>
+      <span>08 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 9: SECURITY -->
+  <section class="slide dark">
+    <div class="head">
+      <p class="kicker">Security · Working today</p>
+      <h2 class="t-title">A verifier you can trust, from website to files.</h2>
+      <p class="t-sub">Security is a product feature you can inspect live on <code>/security</code>, not a slide deck promise.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Website &amp; link hardening</h3>
+        <ul class="list-clean" style="margin-top: 6px;">
+          <li><span class="dot"></span><span>Strict per-request nonce CSP, zero third-party scripts or trackers, self-hosted fonts. Live headers shown on <code>/security</code>.</span></li>
+          <li><span class="dot"></span><span>DNS-pinned SSRF guard on every URL (blocks private, loopback &amp; cloud-metadata IPs across redirects).</span></li>
+          <li><span class="dot"></span><span>Found and fixed in our own audit: a crafted Office ZIP that could inflate 375 MB from one upload.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Files, transcripts &amp; chat privacy</h3>
+        <ul class="list-clean" style="margin-top: 6px;">
+          <li><span class="dot"></span><span>Files identified by content (magic bytes), fingerprinted (SHA-256), never saved. Location/camera metadata stripped from images. <code>/verify</code> checks any file in-browser.</span></li>
+          <li><span class="dot"></span><span>Extracted transcripts &amp; OCR text are signed into the HMAC receipt so reports prove whether the text was edited.</span></li>
+          <li><span class="dot"></span><span>Chat webhooks are signature-verified; chat IDs are one-way hashed.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Security by design · 3 runtime dependencies</span>
+      <span>09 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: AI MARKS -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">File check (/authenticity) · Working today</p>
+      <h2 class="t-title">Reads AI marks, honestly.</h2>
+      <p class="t-sub">Scans images, audio, video, PDF and Office files in memory for AI metadata tags and Content Credentials (C2PA)—and never exaggerates what they mean.</p>
+    </div>
+
+    <div class="grid-2" style="align-items: center;">
+      <div class="card" style="gap: 16px;">
+        <h3>What it checks in memory</h3>
+        <ul class="list-clean">
+          <li><span class="dot"></span><span><strong>Images:</strong> JPEG, PNG, WebP (plus optional opt-in Google Verify AI detector).</span></li>
+          <li><span class="dot"></span><span><strong>Audio &amp; Video:</strong> MP3, WAV, M4A, OGG, FLAC, MP4, WebM tags + SynthID link.</span></li>
+          <li><span class="dot"></span><span><strong>Documents:</strong> PDF, DOCX, XLSX, PPTX creator properties.</span></li>
+        </ul>
+      </div>
+      <div class="card" style="background: #0f1b2d; color: #fff; border-color: #0f1b2d; gap: 16px; padding: 28px;">
+        <p class="kicker" style="color: var(--band-accent); margin-bottom: 0;">Honesty rule</p>
+        <h3 style="color: #fff; font-size: 26px;">Clues, never a "fake" verdict.</h3>
+        <p style="color: var(--band-text-2); font-size: 16.5px;">
+          Tags can be stripped by WhatsApp or screenshots, and not every AI tool writes them.
+          <strong>"No AI marks found" is never presented as proof that a file is real.</strong>
+        </p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Responsible AI media indicators</span>
+      <span>10 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 11: CHEAP, FAST, MEASURED -->
+  <section class="slide">
+    <div class="head">
+      <p class="kicker">Measured live · 2026-12-14</p>
+      <h2 class="t-title">Cheap, fast, and verified by tests.</h2>
+    </div>
+
+    <table class="metrics">
+      <thead>
+        <tr><th>Metric</th><th>Today (measured)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>AI calls per check</td><td>2 for text/links (3 with opt-in voice note or screenshot text)</td></tr>
+        <tr><td>Tokens per message check</td><td>~1,150–1,350 tokens (extract: gpt-oss-20b · compare: gpt-oss-120b)</td></tr>
+        <tr><td>Cost per message check</td><td>Under $0.001 (less than a tenth of a US cent at Groq list prices)</td></tr>
+        <tr><td>Latency</td><td>2–3.5 s per message · voice note transcribed in &lt; 1 s</td></tr>
+        <tr><td>Automated test suite</td><td>200 passing tests across 20 files (security, pipeline, SSRF, ZIP bounds, chat, review)</td></tr>
+        <tr><td>Runtime dependencies</td><td>3 (Next.js, React, React DOM) · 0 third-party browser scripts</td></tr>
+        <tr><td>Official INEC facts</td><td>5 curated facts, re-verified word for word against live pages via <code>bun run facts:verify</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="foot">
+      <span>FAKT · Engineering discipline &amp; unit economics</span>
+      <span>11 / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 12: NEXT & THE ASK -->
+  <section class="slide dark">
+    <div class="head">
+      <p class="kicker">Roadmap &amp; mission</p>
+      <h2 class="t-title">Built for voters today. Ready to scale next.</h2>
+    </div>
+
+    <div class="grid-2" style="align-items: stretch;">
+      <div class="card">
+        <span class="tag-next" style="width: fit-content;">Next (not built yet)</span>
+        <ul class="list-clean" style="margin-top: 8px;">
+          <li><span class="dot"></span><span><strong>Nigerian languages:</strong> Yoruba, Hausa, Igbo &amp; Pidgin with native-speaker review.</span></li>
+          <li><span class="dot"></span><span><strong>Deeper media forensics:</strong> Video keyframes &amp; earlier-copy reverse-image search.</span></li>
+          <li><span class="dot"></span><span><strong>Newsroom &amp; observer API:</strong> Keys, quotas &amp; shared reviewer queues.</span></li>
+          <li><span class="dot"></span><span><strong>Election-day scale:</strong> Hosted database &amp; shared rate limits behind our existing <code>Store</code> interface.</span></li>
+        </ul>
+      </div>
+
+      <div class="card" style="justify-content: space-between; background: rgb(21 128 61 / 0.16); border-color: #15803d;">
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <span class="tag-today" style="width: fit-content;">Who it's for</span>
+          <h3 style="font-size: 26px; color: #fff;">Voters first. Journalists, observers &amp; civil society right beside them.</h3>
+          <p style="font-size: 18px; color: #e7f4ec;">
+            <em>"A citizen cannot investigate every claim they receive. FAKT can."</em>
+          </p>
+        </div>
+        <p style="font-size: 14px; color: var(--band-text-2);">
+          Try the live app · Inspect <code>/security</code> and <code>/method</code> · Open-source &amp; independent.
+        </p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>FAKT · Investigate. Verify. Know the facts. · Independent project, not affiliated with INEC.</span>
+      <span>12 / 12</span>
+    </div>
+  </section>
+
+</body>
+</html>
