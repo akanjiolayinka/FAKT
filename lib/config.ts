@@ -16,6 +16,16 @@ function int(name: string, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
+function publicUrl(): string {
+  const raw = process.env.PUBLIC_BASE_URL?.trim() ?? "";
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && !u.username && !u.password ? u.origin : "";
+  } catch {
+    return "";
+  }
+}
+
 export function getConfig() {
   return {
     // Unified with next.config.ts (FAKT_DEV is "1" only during `next dev`, never in production).
@@ -44,6 +54,18 @@ export function getConfig() {
     dailyImageTextCalls: int("DAILY_IMAGE_TEXT_CALLS", 500),
     /** Bearer token for the reviewer API. Review is off unless it is at least 24 characters. */
     reviewToken: (process.env.REVIEW_TOKEN?.trim().length ?? 0) >= 24 ? process.env.REVIEW_TOKEN!.trim() : "",
+    /** The site's public https address, for report links sent in chat. Messaging is off without it. */
+    publicBaseUrl: publicUrl(),
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "",
+    /** Telegram sends this back in a header on every update; 24 to 256 of A-Z a-z 0-9 _ -. */
+    telegramWebhookSecret: /^[A-Za-z0-9_-]{24,256}$/.test(process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? "") ? process.env.TELEGRAM_WEBHOOK_SECRET!.trim() : "",
+    telegramBotUsername: /^[A-Za-z0-9_]{5,32}$/.test(process.env.TELEGRAM_BOT_USERNAME?.trim() ?? "") ? process.env.TELEGRAM_BOT_USERNAME!.trim() : "",
+    whatsappAccessToken: process.env.WHATSAPP_ACCESS_TOKEN?.trim() ?? "",
+    whatsappPhoneNumberId: /^\d{5,30}$/.test(process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() ?? "") ? process.env.WHATSAPP_PHONE_NUMBER_ID!.trim() : "",
+    whatsappAppSecret: process.env.WHATSAPP_APP_SECRET?.trim() ?? "",
+    whatsappVerifyToken: (process.env.WHATSAPP_VERIFY_TOKEN?.trim().length ?? 0) >= 16 ? process.env.WHATSAPP_VERIFY_TOKEN!.trim() : "",
+    /** Shown on /chat, e.g. +234 800 000 0000. Display only. */
+    whatsappDisplayNumber: /^\+?[0-9 ]{6,20}$/.test(process.env.WHATSAPP_DISPLAY_NUMBER?.trim() ?? "") ? process.env.WHATSAPP_DISPLAY_NUMBER!.trim() : "",
     maxClaims: int("MAX_CLAIMS", 3),
     maxSourcesPerClaim: int("MAX_SOURCES_PER_CLAIM", 4),
     maxInputChars: int("MAX_INPUT_CHARS", 4000),

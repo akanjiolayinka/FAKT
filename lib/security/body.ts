@@ -9,7 +9,7 @@ export class BodyTooLargeError extends Error {
  * Streams a Request body into a Uint8Array while enforcing a hard byte limit.
  * Protects against missing or spoofed Content-Length (e.g. chunked transfer encoding).
  */
-export async function readBodyWithLimit(request: Request, maxBytes: number): Promise<Uint8Array> {
+export async function readBodyWithLimit(request: Pick<Request, "headers" | "body">, maxBytes: number): Promise<Uint8Array> {
   const rawLen = request.headers.get("content-length")?.trim();
   if (rawLen && /^\d+$/.test(rawLen) && Number(rawLen) > maxBytes) {
     throw new BodyTooLargeError();
