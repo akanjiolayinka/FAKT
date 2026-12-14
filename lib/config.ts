@@ -42,6 +42,8 @@ export function getConfig() {
     visionApiKey: (process.env.VISION_API_KEY || process.env.LLM_API_KEY || "").trim(),
     dailyTranscribeSeconds: int("DAILY_TRANSCRIBE_SECONDS", 7200),
     dailyImageTextCalls: int("DAILY_IMAGE_TEXT_CALLS", 500),
+    /** Bearer token for the reviewer API. Review is off unless it is at least 24 characters. */
+    reviewToken: (process.env.REVIEW_TOKEN?.trim().length ?? 0) >= 24 ? process.env.REVIEW_TOKEN!.trim() : "",
     maxClaims: int("MAX_CLAIMS", 3),
     maxSourcesPerClaim: int("MAX_SOURCES_PER_CLAIM", 4),
     maxInputChars: int("MAX_INPUT_CHARS", 4000),

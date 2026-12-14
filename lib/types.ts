@@ -110,6 +110,21 @@ export type Input = {
   textEdited?: boolean;
 };
 
+/**
+ * A person's check of an automated report. Requested by a reader, or automatically when the rules had to
+ * change the model's label or the evidence was thin. A reviewer may keep or change the label, with a note.
+ */
+export type Review = {
+  status: "requested" | "reviewed";
+  requestedAt: string;
+  /** Queued by FAKT's own rules rather than by a reader. */
+  auto?: boolean;
+  reviewedAt?: string;
+  /** The label the automated check gave, kept when a reviewer changes it. */
+  previousLabel?: Label;
+  note?: string;
+};
+
 export type Investigation = {
   id: string;
   createdAt: string;
@@ -123,4 +138,5 @@ export type Investigation = {
   error?: string;
   demo?: boolean;
   deleteTokenHash?: string;
+  review?: Review;
 };

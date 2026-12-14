@@ -12,6 +12,7 @@ export function toPublic(inv: Investigation, includeTokens = false) {
     sha256: inv.sha256,
     claims: inv.claims,
     report: inv.report,
+    review: inv.review,
     ...(includeTokens ? { tokens: inv.tokens } : {}),
   };
 }

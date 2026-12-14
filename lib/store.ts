@@ -89,7 +89,11 @@ export interface Store {
   delete(id: string): Promise<boolean>;
   findByHash(sha256: string, opts?: FindByHashOptions): Promise<Investigation | undefined>;
   summary(): Promise<StoreSummary>;
+  /** Reports waiting for a person, oldest request first. */
+  reviewQueue(limit?: number): Promise<Investigation[]>;
 }
+
+const byRequest = (a: Investigation, b: Investigation) => (a.review?.requestedAt ?? "").localeCompare(b.review?.requestedAt ?? "");
 
 function isExpired(inv: Investigation, retentionDays: number, now: number): boolean {
   const created = new Date(inv.createdAt).getTime();
@@ -159,6 +163,15 @@ export class MemoryStore implements Store {
     return undefined;
   }
 
+  async reviewQueue(limit = 50) {
+    const out: Investigation[] = [];
+    for (const id of [...this.items.keys()]) {
+      const inv = await this.get(id);
+      if (inv?.review?.status === "requested") out.push(inv);
+    }
+    return out.sort(byRequest).slice(0, limit);
+  }
+
   async summary() {
     const t = this.now();
     const recs: LabelRecord[] = [];
@@ -179,6 +192,7 @@ export class FileStore extends MemoryStore {
   private lastSweep = 0;
   private hashIndex = new Map<string, string>(); // `${demo?1:0}:${sha256}` -> id
   private labels = new Map<string, LabelRecord>(); // id -> label, for counts only
+  private waiting = new Set<string>(); // ids with a review requested
 
   constructor(private dir: string, retentionDays: number, now: () => number = Date.now) {
     super(retentionDays, now);
@@ -189,6 +203,8 @@ export class FileStore extends MemoryStore {
   }
 
   private indexRecord(inv: Investigation) {
+    if (inv.review?.status === "requested") this.waiting.add(inv.id);
+    else this.waiting.delete(inv.id);
     if (inv.status !== "done") return;
     const rec = recordOf(inv);
     if (rec) this.labels.set(inv.id, rec);
@@ -290,6 +306,7 @@ export class FileStore extends MemoryStore {
     const prev = this.items.get(id);
     const had = await super.delete(id);
     this.labels.delete(id);
+    this.waiting.delete(id);
     if (prev) {
       for (const [k, v] of this.hashIndex.entries()) {
         if (v === id) this.hashIndex.delete(k);
@@ -316,6 +333,17 @@ export class FileStore extends MemoryStore {
       this.hashIndex.delete(k);
     }
     return undefined;
+  }
+
+  override async reviewQueue(limit = 50) {
+    await this.init();
+    const out: Investigation[] = [];
+    for (const id of [...this.waiting]) {
+      const inv = await this.get(id);
+      if (inv?.review?.status === "requested") out.push(inv);
+      else this.waiting.delete(id);
+    }
+    return out.sort(byRequest).slice(0, limit);
   }
 
   override async summary() {

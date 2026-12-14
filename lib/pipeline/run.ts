@@ -17,6 +17,7 @@ import { inconclusiveReport } from "./verify.ts";
 import { applyWeights } from "./weigh.ts";
 import { findSignals } from "./signals.ts";
 import { REFERENCE_FACTS } from "../facts/registry.ts";
+import { needsAutoReview, requested } from "../review.ts";
 
 export type Deps = {
   llm: LlmProvider;
@@ -62,8 +63,11 @@ export async function createInvestigation(
   const deleteToken = newId();
   const deleteTokenHash = hashDeleteToken(deleteToken);
   if (hit) {
+    const copy = structuredClone(hit);
+    // A pending request belongs to the earlier report; a finished review stays, because it is about the same content.
+    if (copy.review?.status !== "reviewed") delete copy.review;
     await deps.store.put({
-      ...structuredClone(hit),
+      ...copy,
       id,
       input,
       createdAt: new Date().toISOString(),
@@ -183,6 +187,8 @@ export async function runInvestigation(id: string, deps: Deps): Promise<void> {
     inv.report = { ...weighed, signals, demo: deps.demo, pipeline: pipelineTag(deps.cfg) };
     inv.status = "done";
     inv.step = "done";
+    // Only promise a person when review is set up.
+    if (deps.cfg.reviewToken && needsAutoReview(inv)) inv.review = requested(new Date(), true);
     inv.tokens = usage.tokens;
     await save(deps, inv);
     logEvent("info", {
