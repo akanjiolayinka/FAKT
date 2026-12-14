@@ -62,7 +62,8 @@ export function getConfig() {
     telegramBotUsername: /^[A-Za-z0-9_]{5,32}$/.test(process.env.TELEGRAM_BOT_USERNAME?.trim() ?? "") ? process.env.TELEGRAM_BOT_USERNAME!.trim() : "",
     whatsappAccessToken: process.env.WHATSAPP_ACCESS_TOKEN?.trim() ?? "",
     whatsappPhoneNumberId: /^\d{5,30}$/.test(process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() ?? "") ? process.env.WHATSAPP_PHONE_NUMBER_ID!.trim() : "",
-    whatsappAppSecret: process.env.WHATSAPP_APP_SECRET?.trim() ?? "",
+    /** Signs every WhatsApp webhook. Shorter than 16 characters counts as unset, so the webhook fails closed. */
+    whatsappAppSecret: (process.env.WHATSAPP_APP_SECRET?.trim().length ?? 0) >= 16 ? process.env.WHATSAPP_APP_SECRET!.trim() : "",
     whatsappVerifyToken: (process.env.WHATSAPP_VERIFY_TOKEN?.trim().length ?? 0) >= 16 ? process.env.WHATSAPP_VERIFY_TOKEN!.trim() : "",
     /** Shown on /chat, e.g. +234 800 000 0000. Display only. */
     whatsappDisplayNumber: /^\+?[0-9 ]{6,20}$/.test(process.env.WHATSAPP_DISPLAY_NUMBER?.trim() ?? "") ? process.env.WHATSAPP_DISPLAY_NUMBER!.trim() : "",

@@ -5,6 +5,10 @@ Short records of choices that depart from the obvious or from the README.
 - **One Next.js app, no Python service, queue or database server.** Fewer parts, smaller attack surface, a demo that starts with one command. Revisit if media analysis needs Python.
 - **Bun for install, scripts and tests.** Owner's choice. Next.js still runs on Node. Install scripts are off (`--ignore-scripts`) and `trustedDependencies` stays empty.
 - **`@types/bun` dev dependency.** Gives types for `bun:test`. Dev only, maintained by the Bun team.
+- **`@types/react-dom` dev dependency.** Needed by `tests/provenance-ui.test.tsx` for `react-dom/server`.
+  Why: dev only, maintained by DefinitelyTyped.
+- **`ignoreScripts = true` in `bunfig.toml`.** Turns off package install scripts by default even when `--ignore-scripts` is omitted.
+  Why: blocks postinstall supply-chain scripts without relying on CLI flags.
 - **Plain CSS kit instead of Tailwind or shadcn.** Every value lives in `design/tokens.css`, a test enforces it, and there is nothing extra to audit.
 - **File-backed JSON store behind a `Store` interface.** Survives restarts, no database to run. Swap in a hosted store if we deploy to several servers.
 - **Search snippets, not full pages.** Cuts tokens and attack surface. Excerpts are chosen by code before the model sees them.

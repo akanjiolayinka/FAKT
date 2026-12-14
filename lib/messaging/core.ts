@@ -9,6 +9,28 @@ import { parseCreateRequest, ValidationError } from "../validate.ts";
 import { prepareExtractedText, textSha256 } from "../media/text.ts";
 import { logEvent, safeErrorCode } from "../log.ts";
 import { LABELS, type Input, type Investigation, type Media } from "../types.ts";
+import { RateLimiter } from "../security/ratelimit.ts";
+
+/**
+ * Messages older than this are ignored. It matches the retry memory below, so a captured webhook body
+ * cannot be replayed once its id has been forgotten (or after a restart wipes that memory).
+ */
+export const MAX_MESSAGE_AGE_SECONDS = 60 * 60;
+
+/** True when a provider's unix-seconds send time is recent (and not far in the future). Missing or bad times fail closed. */
+export function isFresh(unixSeconds: unknown, now = Date.now()): boolean {
+  const t = typeof unixSeconds === "string" && /^\d{1,12}$/.test(unixSeconds) ? Number(unixSeconds) : unixSeconds;
+  if (typeof t !== "number" || !Number.isFinite(t)) return false;
+  const age = now / 1000 - t;
+  return age <= MAX_MESSAGE_AGE_SECONDS && age >= -300;
+}
+
+const gm = globalThis as unknown as { __faktChatFlood?: RateLimiter };
+/** Caps every incoming message per chat (help, errors, oversized files too), so one chat cannot make the bot send without limit. */
+function floodLimiter(): RateLimiter {
+  gm.__faktChatFlood ??= new RateLimiter(12, 1 / 5);
+  return gm.__faktChatFlood;
+}
 
 export type Channel = "telegram" | "whatsapp";
 
@@ -81,7 +103,14 @@ async function wordsFromFile(file: NonNullable<Incoming["file"]>, cfg: Config, k
   const rec = inspectRecording(bytes, cfg.maxRecordingBytes, cfg.maxRecordingSeconds);
   if (!caps.stt.allowed()) return "FAKT is very busy right now. Please try again later.";
   caps.stt.add(rec.durationSeconds);
-  const { text } = prepareExtractedText((await stt.transcribe(bytes, rec.type)).text, cfg.maxInputChars);
+  const heard = await stt.transcribe(bytes, rec.type);
+  // Same rule as /api/media: the length came from the container header, which the sender controls. If the
+  // provider heard more, charge the real length to the daily cap and refuse the result.
+  if (heard.seconds !== undefined && heard.seconds > rec.durationSeconds + 2) {
+    caps.stt.add(Math.ceil(heard.seconds - rec.durationSeconds));
+    return "This recording is longer than its file says, so I cannot use it. Try saving it again.";
+  }
+  const { text } = prepareExtractedText(heard.text, cfg.maxInputChars);
   if (text.length < 8) return "I could not hear anything to check in that recording. Please type the message instead.";
   return {
     text,
@@ -97,6 +126,8 @@ export async function handleIncoming(msg: Incoming, send: Send, cfg: Config): Pr
   const t0 = performance.now();
   const key = chatKey(msg.channel, msg.chatId);
   const text = (msg.text ?? "").trim();
+  // Over the flood cap: drop quietly. Replying would itself be the output the cap exists to stop.
+  if (!floodLimiter().take(key).ok) return;
   try {
     if (msg.tooLarge) {
       return await send(`That file is too large. I can take recordings up to ${Math.floor(cfg.maxRecordingSeconds / 60)} minutes and pictures up to ${Math.floor(cfg.maxUploadBytes / 1048576)} MB.`);
@@ -135,11 +166,15 @@ export async function handleIncoming(msg: Incoming, send: Send, cfg: Config): Pr
   }
 }
 
-/** Remembers recent message ids so a webhook retry is not checked (and charged) twice. */
+/**
+ * Remembers recent message ids so a webhook retry is not checked (and charged) twice.
+ * Ids are hashed first: Telegram ids contain the chat id and WhatsApp ids encode the phone number.
+ */
 export class SeenIds {
   private seen = new Map<string, number>();
-  constructor(private ttlMs = 60 * 60 * 1000, private max = 5000) {}
-  firstTime(id: string, now = Date.now()): boolean {
+  constructor(private ttlMs = MAX_MESSAGE_AGE_SECONDS * 1000, private max = 5000) {}
+  firstTime(rawId: string, now = Date.now()): boolean {
+    const id = createHash("sha256").update(`fakt-seen\0${rawId}`).digest("hex").slice(0, 32);
     for (const [k, t] of this.seen) {
       if (now - t < this.ttlMs && this.seen.size <= this.max) break;
       this.seen.delete(k);

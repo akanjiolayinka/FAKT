@@ -12,7 +12,7 @@ export default function CheckPage() {
   return (
     <>
       <Header />
-      <main id="main" className="page section">
+      <main id="main" className="page section section-task">
         <div className="stack-lg">
           <div className="page-head">
             <div className="page-head-copy">
@@ -20,7 +20,8 @@ export default function CheckPage() {
               <h1 className="t-title">What do you want to check?</h1>
               <p className="t-secondary">Paste a message or a link. You will get an answer, the reasons, and the sources.</p>
             </div>
-            <ul className="pillnotes" aria-label="What to expect">
+            {/* Hidden on a phone so the form starts above the fold; the cards below say the same things */}
+            <ul className="pillnotes wide-only" aria-label="What to expect">
               <li className="pillnote"><IconCheck size={14} />No account</li>
               <li className="pillnote"><IconCheck size={14} />Sources you can open</li>
               <li className="pillnote"><IconCheck size={14} />Delete any time</li>

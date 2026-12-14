@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { downloadCapped, type Incoming } from "./core.ts";
+import { downloadCapped, isFresh, type Incoming } from "./core.ts";
 
 export const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -12,7 +12,7 @@ export function signatureValid(raw: Uint8Array, header: string | null, appSecret
   return timingSafeEqual(Buffer.from(m[1], "hex"), expected);
 }
 
-type WaMessage = { from?: unknown; id?: unknown; type?: unknown; text?: { body?: unknown }; audio?: { id?: unknown }; image?: { id?: unknown }; video?: { id?: unknown } };
+type WaMessage = { from?: unknown; id?: unknown; timestamp?: unknown; type?: unknown; text?: { body?: unknown }; audio?: { id?: unknown }; image?: { id?: unknown }; video?: { id?: unknown } };
 export type WhatsAppBody = { object?: unknown; entry?: { changes?: { value?: { messages?: WaMessage[] } }[] }[] };
 
 /** Every message in a webhook body. Status updates (sent, read) carry no messages and are ignored. */
@@ -20,6 +20,7 @@ export function parseWebhook(
   body: WhatsAppBody,
   token: string,
   maxBytes: number,
+  now = Date.now(),
 ): { id: string; chatId: string; msg: Omit<Incoming, "channel" | "chatId"> }[] {
   if (body?.object !== "whatsapp_business_account" || !Array.isArray(body.entry)) return [];
   const out: { id: string; chatId: string; msg: Omit<Incoming, "channel" | "chatId"> }[] = [];
@@ -28,7 +29,8 @@ export function parseWebhook(
       for (const m of (Array.isArray(c?.value?.messages) ? c.value.messages : []).slice(0, 10)) {
         const from = typeof m?.from === "string" && /^\d{5,20}$/.test(m.from) ? m.from : "";
         const id = typeof m?.id === "string" && m.id.length <= 200 ? m.id : "";
-        if (!from || !id) continue;
+        // Meta's signature has no timestamp, so the message time is what stops an old signed body being replayed.
+        if (!from || !id || !isFresh(m.timestamp, now)) continue;
         const media = m.type === "audio" ? m.audio : m.type === "video" ? m.video : m.type === "image" ? m.image : undefined;
         if (media && typeof media.id === "string" && /^\d{1,40}$/.test(media.id)) {
           const mediaId = media.id;

@@ -15,7 +15,7 @@ const ENV = {
   TELEGRAM_BOT_USERNAME: "fakt_test_bot",
   WHATSAPP_ACCESS_TOKEN: "wa-token",
   WHATSAPP_PHONE_NUMBER_ID: "1234567890",
-  WHATSAPP_APP_SECRET: "app-secret",
+  WHATSAPP_APP_SECRET: "app-secret-0123456789abcdef",
   WHATSAPP_VERIFY_TOKEN: "verify-token-0123456",
   WHATSAPP_DISPLAY_NUMBER: "+234 800 000 0000",
 };
@@ -95,7 +95,7 @@ test("Telegram: wrong or missing secret gets 404; group chats are ignored; priva
   captureSends();
   const post = (body: unknown, secret?: string) =>
     telegramHook(new Request("https://fakt.example/api/telegram", { method: "POST", headers: secret ? { "x-telegram-bot-api-secret-token": secret } : {}, body: JSON.stringify(body) }));
-  const update = (type: string, mid: number) => ({ update_id: mid, message: { message_id: mid, chat: { id: 777, type }, text: "Official results will be announced on WhatsApp." } });
+  const update = (type: string, mid: number) => ({ update_id: mid, message: { message_id: mid, date: Math.floor(Date.now() / 1000), chat: { id: 777, type }, text: "Official results will be announced on WhatsApp." } });
   expect((await post(update("private", 1))).status).toBe(404);
   expect((await post(update("private", 1), "wrong_secret_0123456789abcdef")).status).toBe(404);
   expect((await post(update("group", 2), ENV.TELEGRAM_WEBHOOK_SECRET)).status).toBe(200);
@@ -110,9 +110,9 @@ test("Telegram: wrong or missing secret gets 404; group chats are ignored; priva
 });
 
 test("Telegram: oversized files are refused before download; photos pick the largest allowed size", () => {
-  const big = parseUpdate({ message: { message_id: 1, chat: { id: 1, type: "private" }, voice: { file_id: "f", file_size: 50 * 1024 * 1024 } } }, "t", 25 * 1024 * 1024);
+  const big = parseUpdate({ message: { message_id: 1, date: Math.floor(Date.now() / 1000), chat: { id: 1, type: "private" }, voice: { file_id: "f", file_size: 50 * 1024 * 1024 } } }, "t", 25 * 1024 * 1024);
   expect(big?.msg.tooLarge).toBe(true);
-  const photo = parseUpdate({ message: { message_id: 2, chat: { id: 1, type: "private" }, photo: [{ file_id: "s", file_size: 100 }, { file_id: "m", file_size: 1000 }] } }, "t", 10_000);
+  const photo = parseUpdate({ message: { message_id: 2, date: Math.floor(Date.now() / 1000), chat: { id: 1, type: "private" }, photo: [{ file_id: "s", file_size: 100 }, { file_id: "m", file_size: 1000 }] } }, "t", 10_000);
   expect(photo?.msg.file?.kind).toBe("image");
 });
 
@@ -128,7 +128,7 @@ test("WhatsApp: verification echoes the challenge only for the right token", asy
 test("WhatsApp: unsigned or badly signed bodies get 401; signed text messages are answered once", async () => {
   captureSends();
   const id = `wamid.${Math.random()}`;
-  const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { messages: [{ from: "2348000000000", id, type: "text", text: { body: "Polling day has been moved to a different date." } }] } }] }] });
+  const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { messages: [{ from: "2348000000000", id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "Polling day has been moved to a different date." } }] } }] }] });
   const sig = "sha256=" + createHmac("sha256", ENV.WHATSAPP_APP_SECRET).update(body).digest("hex");
   const post = (s?: string) => whatsappHook(new Request("https://fakt.example/api/whatsapp", { method: "POST", headers: s ? { "x-hub-signature-256": s } : {}, body }));
   expect((await post()).status).toBe(401);

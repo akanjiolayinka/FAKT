@@ -8,8 +8,9 @@ import { reviewerAuthorized } from "../../../lib/review.ts";
 
 /** Reviewer only: reports waiting for a person, oldest first. */
 export async function GET(req: Request) {
-  if (!getReadLimiter().take(clientKey(req.headers)).ok) {
-    return NextResponse.json({ error: "Please wait a moment and try again." }, { status: 429, headers: NO_STORE });
+  const limit = getReadLimiter().take(clientKey(req.headers));
+  if (!limit.ok) {
+    return NextResponse.json({ error: "Please wait a moment and try again." }, { status: 429, headers: { ...NO_STORE, "Retry-After": String(limit.retryAfterSeconds) } });
   }
   const cfg = getConfig();
   if (!cfg.reviewToken) return NextResponse.json({ error: "Human review is not set up." }, { status: 503, headers: NO_STORE });

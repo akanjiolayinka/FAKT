@@ -6,6 +6,7 @@ import { IconAlert, IconCheck, IconDot, IconRing } from "./Icons.tsx";
 import { ProvenanceCard } from "./ProvenanceCard.tsx";
 import { saveHistory } from "../lib/client/history.ts";
 import { saveMediaDemoRecord, type MediaDemoKind } from "../lib/client/media-demo.ts";
+import { parseRetryId, retryInput, type RetryInput } from "../lib/client/retry.ts";
 import { RECORDING_TYPES, type ExtractedKind, type Media, type RecordingType } from "../lib/types.ts";
 
 const EXAMPLES = [
@@ -106,6 +107,38 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
     imageText: false,
     demo: false,
   });
+  const [retryNote, setRetryNote] = useState<RetryInput | null>(null);
+  const [focusRestored, setFocusRestored] = useState(false);
+
+  // "Try again" on a failed report links here with ?retry=<id>. Read the original text or link
+  // back from the public report view and prefill it. Never auto-submit, and never overwrite
+  // anything the person has already started typing.
+  useEffect(() => {
+    const retryId = parseRetryId(window.location.search);
+    if (!retryId) return;
+    let alive = true;
+    fetch(`/api/investigations/${retryId}`, { cache: "no-store", signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS) })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        const restored = retryInput(data);
+        if (!alive || !restored) return;
+        if (textRef.current.trim() || urlRef.current.trim()) return;
+        setMode(restored.mode);
+        setActiveTab(restored.mode);
+        if (restored.mode === "text") setText(restored.value);
+        else setUrl(restored.value);
+        setRetryNote(restored);
+        setFocusRestored(true);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!focusRestored) return;
+    setFocusRestored(false);
+    fieldRef.current?.focus();
+  }, [focusRestored]);
 
   useEffect(() => {
     let alive = true;
@@ -203,11 +236,17 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
   }
   const fieldRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Latest typed values for the async retry prefill, which must not clobber fresh typing.
+  const textRef = useRef(text);
+  const urlRef = useRef(url);
+  textRef.current = text;
+  urlRef.current = url;
 
   function switchMode(next: "text" | "url") {
     setMode(next);
     setActiveTab(next);
     setError("");
+    setRetryNote(null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -317,6 +356,13 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
                 <p id="claim-help" className="help">Public web pages only. We never open private or internal addresses.</p>
               </>
             )}
+            {retryNote ? (
+              <p className="help" role="status" aria-live="polite" data-retry-note="true">
+                {retryNote.mode === "text" ? "Your message is back in the box." : "Your link is back in the box."} Check it, then press Check this.
+                {retryNote.truncated ? " Only the part we kept last time was restored." : ""}
+                {retryNote.hadMedia ? " Attached files are not kept, so add the screenshot or recording again if you need it." : ""}
+              </p>
+            ) : null}
             <div id="claim-error" role="alert">
               {error ? (
                 <p className="error-text"><IconAlert size={18} /> <span>{error}</span></p>
@@ -327,15 +373,23 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
           {mode === "text" ? (
             <div className="field">
               <label className="label" htmlFor="shot">Add a screenshot or short recording (optional)</label>
-              <input
-                id="shot"
-                ref={fileRef}
-                className="input"
-                type="file"
-                accept={ATTACH_ACCEPT}
-                aria-describedby="shot-help shot-status"
-                onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }}
-              />
+              <div className="file-pick">
+                <span className="file-pick-control">
+                  <input
+                    id="shot"
+                    ref={fileRef}
+                    className="file-pick-input"
+                    type="file"
+                    accept={ATTACH_ACCEPT}
+                    aria-describedby="shot-name shot-help shot-status"
+                    onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }}
+                  />
+                  <span className="btn btn-secondary" aria-hidden="true">Choose a file</span>
+                </span>
+                <span id="shot-name" className="file-pick-name">
+                  {media && mediaName ? mediaName : "No file chosen"}
+                </span>
+              </div>
               <p id="shot-help" className="help">
                 Images (JPEG, PNG, WebP): we read origin tags, remove hidden data such as location, and record a fingerprint.
                 Short recordings (MP4, MOV, M4A, WebM, OGG, WAV, up to 3 minutes and 25 MB): tags checked, fingerprinted and discarded; the sound and picture were not examined.
@@ -368,11 +422,18 @@ export function CheckForm({ maxChars = 4000, maxUploadBytes = 10 * 1024 * 1024 }
                       {extractEmpty ? (
                         <p className="t-small">No readable words were found in that file. You can type the message above instead.</p>
                       ) : null}
+                      {mediaFile && isRecordingMedia(media) && mediaCaps.transcribe && !mediaCaps.demo ? (
+                        <p id="extract-note" className="t-small">
+                          Getting the words sends this recording to our speech-to-text provider as it is, including any hidden
+                          camera or location details. Nothing is sent unless you press the button.
+                        </p>
+                      ) : null}
                       <div className="row">
                         {mediaFile && (isRecordingMedia(media) ? mediaCaps.transcribe : mediaCaps.imageText) ? (
                           <button
                             type="button"
                             className="btn btn-secondary"
+                            aria-describedby={isRecordingMedia(media) && mediaCaps.transcribe && !mediaCaps.demo ? "extract-note" : undefined}
                             disabled={extractBusy}
                             onClick={() => { void extractWords(); }}
                           >
@@ -614,18 +675,24 @@ function MediaCheckForm({
             }}
           >
             <p>Drop a file here, or choose one from your device.</p>
-            <input
-              id="media-file"
-              ref={fileRef}
-              className="input media-picker"
-              type="file"
-              accept={MEDIA_ACCEPT[kind]}
-              aria-describedby="media-help media-error"
-              onChange={(event) => {
-                chooseFile(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
+            <div className="file-pick">
+              <span className="file-pick-control">
+                <input
+                  id="media-file"
+                  ref={fileRef}
+                  className="file-pick-input"
+                  type="file"
+                  accept={MEDIA_ACCEPT[kind]}
+                  aria-describedby="media-file-name media-help media-error"
+                  onChange={(event) => {
+                    chooseFile(event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+                <span className="btn btn-secondary" aria-hidden="true">Choose a file</span>
+              </span>
+              <span id="media-file-name" className="file-pick-name">{file ? file.name : "No file chosen"}</span>
+            </div>
           </div>
           <p id="media-help" className="help">
             {kind === "document" ? "PDF, DOC, or DOCX" : `${title} files`} up to {Math.floor(maxUploadBytes / 1024 / 1024)} MB. This demo keeps the file in your browser and does not upload it.

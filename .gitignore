@@ -12,12 +12,12 @@ next-env.d.ts
 
 # runtime data (reports, uploads) must never be committed
 .data/
+data/
 uploads/
 tmp/
 
 # secrets
-.env
-.env.*
+.env*
 !.env.example
 *.pem
 *.key

@@ -1,5 +1,6 @@
 [install]
 exact = true
+ignoreScripts = true
 
 
 [test]

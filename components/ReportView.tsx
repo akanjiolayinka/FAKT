@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LABELS, RECORDING_TYPES, type Claim, type ExtractedKind, type Media, type RecordingType, type Report, type Review, type Status, type Step } from "../lib/types.ts";
 import { IconAlert, IconCheck, IconClose, IconDot, IconExternal, IconInfo, IconRing, LabelGlyph, StanceGlyph } from "./Icons.tsx";
-import { getDeleteToken, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
+import { getDeleteToken, isReportId, removeHistory, updateHistoryLabel } from "../lib/client/history.ts";
+import { safeHref } from "../lib/client/href.ts";
+import { retryHref } from "../lib/client/retry.ts";
 import { ProvenanceCard } from "./ProvenanceCard.tsx";
 import { deleteMediaDemoRecord, readMediaDemoReport, type MediaDemoRecord } from "../lib/client/media-demo.ts";
 import { BalanceBar, GuaranteeNote, StrengthMeter, STRENGTH_WORD, TierTag } from "./Weighing.tsx";
@@ -103,6 +105,11 @@ export function ReportView({ id }: { id: string }) {
   }, []);
 
   const load = useCallback(async () => {
+    // The id goes into API paths, so anything that is not a report id ("../stats") stops here.
+    if (!isReportId(id)) {
+      setProblem("We could not find that report.");
+      return "stop";
+    }
     if (id.startsWith("media-demo-")) {
       try {
         const demo = readMediaDemoReport(id);
@@ -320,7 +327,8 @@ export function ReportView({ id }: { id: string }) {
         <h1 className="t-title">We could not finish this check</h1>
         <div className="callout" role="alert"><IconAlert /> <p>{view.error ?? "Something went wrong. Please try again."}</p></div>
         <div className="row">
-          <Link className="btn btn-primary" href="/check">Try again</Link>
+          {/* Only the id travels in the URL; CheckForm reads the original text or link back from the API. */}
+          <Link className="btn btn-primary" href={view.mediaDemo ? "/check" : retryHref(view.id)}>Try again</Link>
         </div>
       </div>
     );
@@ -477,9 +485,11 @@ export function ReportView({ id }: { id: string }) {
                           </p>
                         ) : null}
                         <blockquote className="excerpt">{e.excerpt}</blockquote>
-                        <a className="link link-action" href={e.url} target="_blank" rel="noopener noreferrer">
-                          Open source<span className="sr-only">: {e.source} (opens in a new tab)</span> <IconExternal />
-                        </a>
+                        {safeHref(e.url) ? (
+                          <a className="link link-action" href={safeHref(e.url)} target="_blank" rel="noopener noreferrer">
+                            Open source<span className="sr-only">: {e.source} (opens in a new tab)</span> <IconExternal />
+                          </a>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

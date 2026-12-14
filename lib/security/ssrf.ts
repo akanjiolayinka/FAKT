@@ -23,6 +23,7 @@ const BLOCKED_V4: [string, number][] = [
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
   ["192.0.2.0", 24],
+  ["192.88.99.0", 24], // 6to4 relay anycast
   ["192.168.0.0", 16],
   ["198.18.0.0", 15],
   ["198.51.100.0", 24],
@@ -84,6 +85,7 @@ const BLOCKED_V6: [string, number][] = [
   ["2001:2::", 48],     // benchmarking
   ["2001:db8::", 32],   // documentation
   ["2002::", 16],       // 6to4 (embeds IPv4)
+  ["3fff::", 20],       // documentation (RFC 9637)
   ["fc00::", 7],        // unique local
   ["fe80::", 10],       // link-local
   ["fec0::", 10],       // deprecated site-local
@@ -133,6 +135,14 @@ export function parsePublicUrl(raw: string): URL {
   if (isIP(host) && isBlockedIp(host)) {
     throw new UnsafeUrlError("That link points to a private address, so it cannot be checked.");
   }
+  // Single-label names ("http://metadata/") resolve through local search domains, so they are never public sites.
+  if (!isIP(host) && !host.includes(".")) {
+    throw new UnsafeUrlError("That link points to a private address, so it cannot be checked.");
+  }
+  // Only the standard web ports: other ports are how internal services and port scans are reached.
+  if (url.port !== "" && url.port !== "80" && url.port !== "443") {
+    throw new UnsafeUrlError("Only links on the standard web ports can be checked.");
+  }
   return url;
 }
 
@@ -180,6 +190,8 @@ export function requestPinned(
       {
         method: "GET",
         timeout: opts.remainingMs,
+        // A fresh socket every hop: a pooled keep-alive socket could skip the pinned lookup below.
+        agent: false,
         headers: { "user-agent": "FAKT/0.1 (+claim verification)", accept: "text/html,text/plain;q=0.9,*/*;q=0.1" },
         // Pin the connection to the validated address. Honor `options.all` for Node 20+ autoSelectFamily.
         lookup: (_h, lookupOpts, cb) => {

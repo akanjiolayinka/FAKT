@@ -149,7 +149,7 @@ export function FileCheck() {
             <input id="provenance-external" type="checkbox" checked={useExternal} onChange={(e) => setUseExternal(e.target.checked)} />
             <span>Also ask Google&rsquo;s AI-image detector</span>
           </label>
-          <p className="help">This sends the image to Google to be checked. It works for JPEG, PNG and WebP only, and it is off unless you tick it.</p>
+          <p className="help">This sends the image to Google exactly as it is, including any hidden details such as the camera or location, so its Content Credentials can be checked. It works for JPEG, PNG and WebP only, and it is off unless you tick it.</p>
         </div>
       ) : null}
 

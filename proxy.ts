@@ -15,6 +15,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [{ source: "/((?!_next/static|_next/image|fonts/|favicon.ico).*)" }],
+  matcher: [{ source: "/((?!_next/static/|_next/image|fonts/|favicon.ico).*)" }],
 };
 

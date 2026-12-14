@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { downloadCapped, type Incoming } from "./core.ts";
+import { downloadCapped, isFresh, type Incoming } from "./core.ts";
 
 const API = "https://api.telegram.org";
 /** Telegram's own limit for bots downloading files. */
@@ -15,6 +15,8 @@ export function secretMatches(header: string | null, secret: string): boolean {
 type TgFile = { file_id?: unknown; file_size?: unknown };
 type TgMessage = {
   message_id?: unknown;
+  /** Unix seconds when the message was sent. */
+  date?: unknown;
   chat?: { id?: unknown; type?: unknown };
   text?: unknown;
   caption?: unknown;
@@ -32,9 +34,11 @@ export function parseUpdate(
   update: TelegramUpdate,
   token: string,
   maxBytes: number,
+  now = Date.now(),
 ): { id: string; chatId: string; msg: Omit<Incoming, "channel" | "chatId"> } | null {
   const m = update?.message;
   if (!m || typeof m !== "object" || m.chat?.type !== "private") return null;
+  if (!isFresh(m.date, now)) return null; // stale backlog or a replay outside the retry memory
   const chatId = typeof m.chat.id === "number" || typeof m.chat.id === "string" ? String(m.chat.id) : "";
   if (!/^-?\d{1,20}$/.test(chatId) || typeof m.message_id !== "number") return null;
   const id = `${chatId}:${m.message_id}`;

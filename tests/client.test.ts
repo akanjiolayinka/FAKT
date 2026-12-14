@@ -187,3 +187,45 @@ test("ChatChannels reads public handles from GET /api/messaging and hides unconf
   expect(chatSrc).toContain("https://wa.me/");
   expect(chatSrc).toContain("Chat bots are not active on this server yet");
 });
+
+test("retry keeps only the report id in the URL and restores the original input from the public view", async () => {
+  const { parseRetryId, retryHref, retryInput } = await import("../lib/client/retry.ts");
+  const id = "abcdefghijklmnopqrstuv";
+
+  expect(retryHref(id)).toBe(`/check?retry=${id}`);
+  expect(retryHref("media-demo-00000000-0000-0000-0000-000000000000")).toBe("/check");
+  expect(retryHref("../stats")).toBe("/check");
+
+  expect(parseRetryId(`?retry=${id}`)).toBe(id);
+  expect(parseRetryId("?retry=../stats")).toBeNull();
+  expect(parseRetryId("?retry=short")).toBeNull();
+  expect(parseRetryId("")).toBeNull();
+
+  const base: Investigation = {
+    id,
+    createdAt: "2026-12-12T10:00:00.000Z",
+    status: "error",
+    step: "reading",
+    error: "Search failed",
+    input: { kind: "text", text: "Polling day moved to Friday" },
+    sha256: "a".repeat(64),
+    claims: [],
+    tokens: 0,
+  };
+  expect(retryInput(toPublic(base))).toEqual({ mode: "text", value: "Polling day moved to Friday", truncated: false, hadMedia: false });
+  expect(retryInput(toPublic({ ...base, input: { kind: "url", url: "https://example.org/post" } }))).toEqual({
+    mode: "url",
+    value: "https://example.org/post",
+    truncated: false,
+    hadMedia: false,
+  });
+  expect(retryInput(toPublic({ ...base, input: { kind: "text", text: "   " } }))).toBeNull();
+  expect(retryInput(null)).toBeNull();
+  expect(retryInput({ error: "Not found" })).toBeNull();
+
+  const reportSrc = readFileSync(new URL("../components/ReportView.tsx", import.meta.url), "utf8");
+  expect(reportSrc).toContain("retryHref(view.id)");
+  const checkSrc = readFileSync(new URL("../components/CheckForm.tsx", import.meta.url), "utf8");
+  expect(checkSrc).toContain("parseRetryId(window.location.search)");
+  expect(checkSrc).not.toContain("retry=${");
+});

@@ -1,9 +1,10 @@
-import { mkdir, readFile, writeFile, rm, readdir, stat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, rm, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Investigation, Label, Strength, Tier } from "./types.ts";
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+const TMP_PATTERN = /^[A-Za-z0-9_-]{22}\.json\.[0-9a-f]{12}\.tmp$/;
 export const STALE_RUNNING_MS = 3 * 60 * 1000;
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -212,12 +213,28 @@ export class FileStore extends MemoryStore {
     this.hashIndex.set(this.indexKey(inv.sha256, demo), inv.id);
   }
 
+  /** Drops every in-memory trace of a report (cache, counts, queue, hash index). */
+  private forget(id: string) {
+    this.items.delete(id);
+    this.labels.delete(id);
+    this.waiting.delete(id);
+    for (const [k, v] of this.hashIndex.entries()) if (v === id) this.hashIndex.delete(k);
+  }
+
   private async sweepDisk() {
     this.lastSweep = this.now();
+    const t = this.now();
+    // Expired reports leave memory too, not just the disk.
+    for (const [id, inv] of [...this.items.entries()]) if (isExpired(inv, this.retentionDays, t)) this.forget(id);
     try {
       await mkdir(this.dir, { recursive: true });
-      const t = this.now();
       for (const name of await readdir(this.dir)) {
+        if (TMP_PATTERN.test(name)) {
+          // Leftover from a write interrupted by a crash; never served, so remove it once it is old.
+          const s = await stat(path.join(this.dir, name)).catch(() => null);
+          if (s && t - s.mtimeMs > 60_000) await rm(path.join(this.dir, name), { force: true }).catch(() => {});
+          continue;
+        }
         if (!name.endsWith(".json")) continue;
         const id = name.slice(0, -5);
         if (!ID_PATTERN.test(id)) continue;
@@ -225,7 +242,7 @@ export class FileStore extends MemoryStore {
         const s = await stat(file).catch(() => null);
         if (!s || !s.isFile()) continue;
         if (t - s.mtimeMs > this.retentionDays * 86_400_000) {
-          this.labels.delete(id);
+          this.forget(id);
           await rm(file, { force: true }).catch(() => {});
           continue;
         }
@@ -233,7 +250,7 @@ export class FileStore extends MemoryStore {
         try {
           const inv = JSON.parse(await readFile(file, "utf8")) as Investigation;
           if (isExpired(inv, this.retentionDays, t)) {
-            this.labels.delete(id);
+            this.forget(id);
             await rm(file, { force: true }).catch(() => {});
             continue;
           }
@@ -290,28 +307,29 @@ export class FileStore extends MemoryStore {
   }
 
   override async put(inv: Investigation) {
+    const file = this.file(inv.id); // throws on an id that is not ours, before anything is kept
     await this.init();
     await super.put(inv);
     this.indexRecord(inv);
+    // Write to a temporary file, then rename: a crash mid-write never leaves a half-written report.
+    const tmp = `${file}.${randomBytes(6).toString("hex")}.tmp`;
     try {
-      await writeFile(this.file(inv.id), JSON.stringify(inv), "utf8");
+      await writeFile(tmp, JSON.stringify(inv), { encoding: "utf8", mode: 0o600 });
+      await rename(tmp, file);
     } catch {
-      /* memory-only */
+      await rm(tmp, { force: true }).catch(() => {});
+      // Windows can refuse a rename while a reader has the file open; fall back to a direct write.
+      await writeFile(file, JSON.stringify(inv), { encoding: "utf8", mode: 0o600 }).catch(() => {
+        /* memory-only */
+      });
     }
   }
 
   override async delete(id: string) {
     await this.init();
     if (!ID_PATTERN.test(id)) return false;
-    const prev = this.items.get(id);
     const had = await super.delete(id);
-    this.labels.delete(id);
-    this.waiting.delete(id);
-    if (prev) {
-      for (const [k, v] of this.hashIndex.entries()) {
-        if (v === id) this.hashIndex.delete(k);
-      }
-    }
+    this.forget(id);
     try {
       await rm(this.file(id));
       return true;

@@ -70,6 +70,8 @@ export class OpenAiCompatibleLlm implements LlmProvider {
         headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
         body: JSON.stringify(body(req, v, this.opts)),
         signal: AbortSignal.timeout(this.timeoutMs),
+        // Never follow a redirect with the API key attached.
+        redirect: "error",
       });
     } catch (e) {
       const name = (e as { name?: string })?.name;

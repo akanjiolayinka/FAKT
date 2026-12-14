@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getConfig } from "../../../lib/config.ts";
-import { getDetector, getMediaLimiter } from "../../../lib/deps.ts";
+import { getDetector, getDetectorCap, getMediaLimiter } from "../../../lib/deps.ts";
 import { clientKey } from "../../../lib/security/ratelimit.ts";
 import { sameOrigin } from "../../../lib/security/origin.ts";
 import { BodyTooLargeError, readBodyWithLimit } from "../../../lib/security/body.ts";
@@ -52,11 +52,13 @@ export async function POST(request: Request) {
   if (new URL(request.url).searchParams.get("external") === "1") {
     const detector = getDetector(cfg);
     const mime = EXTERNAL_MIME[type];
-    if (!detector) {
+    const cap = getDetectorCap();
+    if (!detector || !cap.allowed()) {
       provenance = withExternal(provenance, "unavailable");
     } else if (!mime) {
       provenance = withExternal(provenance, "unsupported");
     } else {
+      cap.add(1); // charged before the call so two requests cannot both take the last slot
       try {
         const result = await detector.detect(buf, mime);
         provenance = withExternal(provenance, "done", externalFindings(result), result.model);

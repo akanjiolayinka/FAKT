@@ -35,4 +35,9 @@ A real (non-test) number needs Meta business verification, which can take days. 
 - WhatsApp bodies must carry Meta's `X-Hub-Signature-256` for the app secret; anything else gets a 401.
 - Files are downloaded only from Telegram's or Meta's own hosts, capped in size, never stored, and identified by content.
 - Replies are plain text with link previews off.
-- Retried webhooks are recognised by message id and not checked twice.
+- Retried webhooks are recognised by message id and not checked twice. Only a hash of the id is kept, for one hour.
+- Messages sent more than an hour ago are ignored, so an old signed webhook body cannot be replayed (Meta's signature has no timestamp).
+- The WhatsApp verify token and the Telegram secret are compared in constant time. With a secret unset, the webhook answers 404.
+- Each chat can send about 12 messages in a burst, then one every 5 seconds; messages over that get no reply. Checks have their own, tighter per-chat limit and the daily spend caps still apply.
+- The bot token is never logged or printed. `bun run telegram:webhook` hides network errors because they would contain the token's URL.
+- A report made from a chat holds the checked text (or transcript) like any other report, under the same retention. A chat user has no creator token, so cannot delete it from the chat.

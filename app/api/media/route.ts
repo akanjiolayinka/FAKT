@@ -126,7 +126,14 @@ export async function POST(request: Request) {
         if (!caps.stt.allowed()) throw new TextError("FAKT is very busy right now. Please try again later.", 503);
         const read = await readWords(request, "transcript", async () => {
           caps.stt.add(r.durationSeconds);
-          return (await stt.transcribe(buf, r.type)).text;
+          const out = await stt.transcribe(buf, r.type);
+          // The length was read from the container header, which the sender controls. If the provider
+          // heard more, charge the real length to the daily cap and refuse the result.
+          if (out.seconds !== undefined && out.seconds > r.durationSeconds + 2) {
+            caps.stt.add(Math.ceil(out.seconds - r.durationSeconds));
+            throw new TextError("This recording is longer than its file says, so we cannot use it. Try saving it again.", 400);
+          }
+          return out.text;
         }, cfg.maxInputChars);
         words = { kind: "transcript", ...read, demo: cfg.mode === "fake" };
         if (read.text) media.extracted = { kind: "transcript", sha256: textSha256(read.text), chars: read.text.length };

@@ -1,7 +1,7 @@
 import type { Claim, Report } from "../types.ts";
 import type { LlmProvider } from "../providers/llm.ts";
 import { logEvent, safeErrorCode } from "../log.ts";
-import { COMPARE_SYSTEM, wrapData } from "./prompts.ts";
+import { COMPARE_SYSTEM, neutralizeLine, wrapData } from "./prompts.ts";
 import type { Retrieved } from "./retrieve.ts";
 import { BadModelOutput, buildReport, inconclusiveReport } from "./verify.ts";
 import type { Usage } from "./extract.ts";
@@ -16,10 +16,11 @@ function evidenceBlock(claims: Claim[], retrieved: Retrieved[]): string {
         .map((r) =>
           r.reference
             ? `[${r.ref}] ${r.source}, official reference (checked ${r.date}): ${r.excerpt}`
-            : `[${r.ref}] ${r.source}${r.date ? ` (${r.date})` : ""}: ${r.excerpt}`,
+            : `[${r.ref}] ${neutralizeLine(r.source)}${r.date ? ` (${r.date})` : ""}: ${neutralizeLine(r.excerpt)}`,
         )
         .join("\n");
-      return `{${c.id}} ${c.text}\n${rows || "(no sources found)"}`;
+      // Claim text came from the model reading untrusted input, so it gets the same treatment.
+      return `{${c.id}} ${neutralizeLine(c.text)}\n${rows || "(no sources found)"}`;
     })
     .join("\n\n");
 }

@@ -1,5 +1,10 @@
 export type HistoryItem = { id: string; createdAt: string; snippet: string; label?: string; strength?: string; deleteToken?: string };
 const KEY = "fakt:history";
+
+/** Server report ids (22 base64url chars) or this tab's local media demo ids. Anything else is not a report. */
+export function isReportId(id: unknown): id is string {
+  return typeof id === "string" && (/^[A-Za-z0-9_-]{22}$/.test(id) || /^media-demo-[0-9a-f-]{36}$/i.test(id));
+}
 const MAX = 30;
 
 export function readHistory(): HistoryItem[] {

@@ -26,6 +26,7 @@ const g = globalThis as unknown as {
   __faktTextLimiter?: RateLimiter;
   __faktSttCap?: SpendCap;
   __faktOcrCap?: SpendCap;
+  __faktDetectorCap?: SpendCap;
 };
 
 export function getLimiter(): RateLimiter {
@@ -95,6 +96,17 @@ export function getDetector(cfg: Config = getConfig()): GoogleVerifyAi | null {
   g.__faktDetector = { key, client: new GoogleVerifyAi(cfg.googleProjectId, account) };
   return g.__faktDetector.client;
 }
+/**
+ * Daily cap on calls to the external AI-image detector (counts calls, not tokens). Set with
+ * DAILY_DETECTOR_CALLS; default 200. Callers check allowed() and add(1) before the await, so two
+ * requests cannot both take the last call.
+ */
+export function getDetectorCap(): SpendCap {
+  const n = Number.parseInt(process.env.DAILY_DETECTOR_CALLS ?? "", 10);
+  g.__faktDetectorCap ??= new SpendCap(Number.isFinite(n) && n >= 0 ? n : 200);
+  return g.__faktDetectorCap;
+}
+
 /** Reading a file's words is costlier than a check, so it has its own, tighter bucket: 4, then one a minute. */
 export function getTextLimiter(): RateLimiter {
   g.__faktTextLimiter ??= new RateLimiter(4, 1 / 60);

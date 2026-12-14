@@ -10,14 +10,16 @@ import { applyReview, parseDecision, reviewerAuthorized } from "../../../../lib/
 import { logEvent } from "../../../../lib/log.ts";
 
 type Ctx = { params: Promise<{ id: string }> };
-const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NO_STORE });
+const fail = (error: string, status: number, extra: Record<string, string> = {}) =>
+  NextResponse.json({ error }, { status, headers: { ...NO_STORE, ...extra } });
 
 /**
  * Reviewer only: keep or change the label, with a note. The key is sent in a header that browsers never
  * add on their own, so another site cannot make a reviewer's browser send a decision.
  */
 export async function POST(req: Request, { params }: Ctx) {
-  if (!getReadLimiter().take(clientKey(req.headers)).ok) return fail("Please wait a moment and try again.", 429);
+  const limit = getReadLimiter().take(clientKey(req.headers));
+  if (!limit.ok) return fail("Please wait a moment and try again.", 429, { "Retry-After": String(limit.retryAfterSeconds) });
   const cfg = getConfig();
   if (!cfg.reviewToken) return fail("Human review is not set up.", 503);
   if (!reviewerAuthorized(req.headers.get("authorization"), cfg.reviewToken)) return fail("That reviewer key is not right.", 401);

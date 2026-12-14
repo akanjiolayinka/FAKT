@@ -22,7 +22,10 @@ export const ALLOWED_MEDIA_REMOVED = [
   "Vendor metadata",
   "Embedded text and comments",
   "Last-modified time",
+  "Data added after the image",
 ] as const;
+
+const TRAILER = "Data added after the image";
 
 const ALLOWED_REMOVED_SET = new Set<string>(ALLOWED_MEDIA_REMOVED);
 
@@ -68,16 +71,11 @@ function stripJpeg(b: Uint8Array): { out: Uint8Array; removed: Set<string> } {
       i += 1;
       continue;
     }
-    if (marker === 0xda) {
-      parts.push(b.slice(i)); // start of scan: the rest is image data
-      sawSos = true;
-      break;
-    }
     // Standalone markers with no length bytes (TEM, RST0..RST7, SOI, EOI).
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
       parts.push(b.slice(i, i + 2));
       i += 2;
-      if (marker === 0xd9) break;
+      if (marker === 0xd9) break; // end of image: anything after it is dropped below
       continue;
     }
     if (i + 4 > b.length) throw new UploadError("That image file looks damaged.");
@@ -92,10 +90,30 @@ function stripJpeg(b: Uint8Array): { out: Uint8Array; removed: Set<string> } {
     else if (marker >= 0xe3 && marker <= 0xef && marker !== 0xee) removed.add("Vendor metadata");
     else parts.push(seg);
     i += 2 + len;
+    if (marker === 0xda) {
+      // Start of scan: copy the compressed data up to the next real marker, so later segments
+      // (progressive scans, comments, APPn) are still filtered. 0xFF00 is a stuffed byte and
+      // 0xFFD0..D7 are restart markers inside the data.
+      sawSos = true;
+      let j = i;
+      while (j + 1 < b.length && !(b[j] === 0xff && b[j + 1] !== 0x00 && b[j + 1] !== 0xff && (b[j + 1] < 0xd0 || b[j + 1] > 0xd7))) j++;
+      if (j + 1 >= b.length) {
+        parts.push(b.slice(i)); // no end marker: keep the truncated data as received
+        i = b.length;
+        break;
+      }
+      parts.push(b.slice(i, j));
+      i = j;
+    }
   }
   if (!sawSos) throw new UploadError("That image file looks damaged.");
+  // Bytes after the end-of-image marker (appended second pictures with their own EXIF, vendor trailers).
+  if (i < b.length) removed.add(TRAILER);
   return { out: concat(parts), removed };
 }
+
+/** Chunks needed to show the picture correctly. Every other chunk (text, EXIF, C2PA, vendor data) is dropped. */
+const PNG_KEEP = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "cHRM", "gAMA", "iCCP", "sBIT", "sRGB", "cICP", "mDCV", "cLLI", "bKGD", "hIST", "pHYs", "sPLT", "acTL", "fcTL", "fdAT"]);
 
 function stripPng(b: Uint8Array): { out: Uint8Array; removed: Set<string> } {
   const removed = new Set<string>();
@@ -115,6 +133,7 @@ function stripPng(b: Uint8Array): { out: Uint8Array; removed: Set<string> } {
     if (type === "eXIf") removed.add("Camera and location details (EXIF)");
     else if (type === "tEXt" || type === "zTXt" || type === "iTXt") removed.add("Embedded text and comments");
     else if (type === "tIME") removed.add("Last-modified time");
+    else if (!PNG_KEEP.has(type)) removed.add("Vendor metadata");
     else parts.push(b.slice(i, end));
     i = end;
     if (type === "IEND") {
@@ -123,29 +142,37 @@ function stripPng(b: Uint8Array): { out: Uint8Array; removed: Set<string> } {
     }
   }
   if (!sawEnd) throw new UploadError("That image file looks damaged.");
+  if (i < b.length) removed.add(TRAILER);
   return { out: concat(parts), removed };
 }
+
+/** WebP chunks needed to show the picture. EXIF, XMP and unknown chunks are dropped. */
+const WEBP_KEEP = new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF", "ICCP"]);
 
 function stripWebp(b: Uint8Array): { out: Uint8Array; removed: Set<string> } {
   const removed = new Set<string>();
   const parts: Uint8Array[] = [];
   let vp8xIndex = -1;
   let i = 12;
-  while (i + 8 <= b.length) {
+  // Only chunks inside the RIFF container are read; anything after it is dropped.
+  const riffEnd = Math.min(b.length, 8 + ((b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24)) >>> 0));
+  while (i + 8 <= riffEnd) {
     const type = ascii(b, i, i + 4);
     const len = (b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] << 24)) >>> 0;
     const end = i + 8 + len + (len % 2);
-    if (end > b.length + 1) throw new UploadError("That image file looks damaged.");
+    if (end > riffEnd + 1) throw new UploadError("That image file looks damaged.");
     if (type === "EXIF") removed.add("Camera and location details (EXIF)");
     else if (type === "XMP ") removed.add("Embedded XMP data");
+    else if (!WEBP_KEEP.has(type)) removed.add("Vendor metadata");
     else {
-      const chunk = new Uint8Array(b.slice(i, Math.min(end, b.length)));
+      const chunk = new Uint8Array(b.slice(i, Math.min(end, riffEnd)));
       if (type === "VP8X" && chunk.length >= 18) vp8xIndex = parts.length;
       parts.push(chunk);
     }
     i = end;
   }
   if (parts.length === 0) throw new UploadError("That image file looks damaged.");
+  if (Math.min(i, riffEnd) < b.length) removed.add(TRAILER);
   // Clear EXIF (bit 3 = 0x08) and XMP (bit 2 = 0x04) flags in VP8X so the cleaned WebP stays valid.
   if (vp8xIndex >= 0) {
     if (removed.has("Camera and location details (EXIF)")) parts[vp8xIndex][8] &= ~0x08;
@@ -179,9 +206,14 @@ export function inspectImage(b: Uint8Array, maxBytes: number): Inspected {
 const RECEIPT_TTL_MS = 30 * 60 * 1000;
 const g = globalThis as unknown as { __faktMediaKey?: Buffer };
 
+/** Without MEDIA_RECEIPT_SECRET a random per-process key is used (receipts then work on one server only). */
 function receiptKey(): Buffer {
   const configured = process.env.MEDIA_RECEIPT_SECRET?.trim();
-  if (configured) return createHash("sha256").update(configured).digest();
+  if (configured) {
+    // A short secret can be guessed offline from one receipt, which would let anyone forge media claims.
+    if (configured.length < 32) throw new Error("media_receipt_secret_too_short");
+    return createHash("sha256").update(configured).digest();
+  }
   g.__faktMediaKey ??= randomBytes(32);
   return g.__faktMediaKey;
 }
@@ -189,7 +221,7 @@ function receiptKey(): Buffer {
 function receiptPayload(media: Media, expiresAt: number): string {
   const provenance = media.provenance ? JSON.stringify(canonicalProvenance(media.provenance)) : "";
   const extracted = media.extracted ? `${media.extracted.kind}:${media.extracted.sha256}:${media.extracted.chars}` : "";
-  return [media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), provenance, String(media.durationSeconds ?? ""), extracted, String(expiresAt)].join("\n");
+  return ["fakt-media-receipt-v1", media.type, media.sha256, media.cleanedSha256, media.removed.join("|"), provenance, String(media.durationSeconds ?? ""), extracted, String(expiresAt)].join("\n");
 }
 
 /** Signs inspected media metadata so POST /api/investigations can verify it came from POST /api/media. */
@@ -204,9 +236,15 @@ export function verifyMediaReceipt(media: Media, receipt: string, now = Date.now
   if (!media.removed.every(isAllowedRemovedLabel)) return false;
   const parts = receipt.split(".");
   if (parts.length !== 2) return false;
+  if (!/^\d{1,15}$/.test(parts[0]) || !/^[A-Za-z0-9_-]{43}$/.test(parts[1])) return false;
   const expiresAt = Number(parts[0]);
   if (!Number.isSafeInteger(expiresAt) || expiresAt < now || expiresAt > now + RECEIPT_TTL_MS + 60_000) return false;
-  const expected = createHmac("sha256", receiptKey()).update(receiptPayload(media, expiresAt)).digest();
+  let expected: Buffer;
+  try {
+    expected = createHmac("sha256", receiptKey()).update(receiptPayload(media, expiresAt)).digest();
+  } catch {
+    return false; // misconfigured key: refuse every receipt
+  }
   let actual: Buffer;
   try {
     actual = Buffer.from(parts[1], "base64url");

@@ -26,6 +26,9 @@ Set the environment variables in the host's settings page, never in a committed 
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL_EXTRACT`, `LLM_MODEL_COMPARE`, `SEARCH_API_KEY` | Required in live mode, or the API answers 503 |
 | `TRUST_PROXY_HOPS` | The number of proxies in front of the app that append to `x-forwarded-for`. Usually `1`. Use `2` for a CDN in front of a load balancer. |
 | `DAILY_SPEND_CAP_TOKENS` | Your daily token budget |
+| `DAILY_DETECTOR_CALLS` | Caps Google Verify AI detector calls per day (default `200`) |
+| `MEDIA_RECEIPT_SECRET` | Optional on one server; required when more than one server runs (32+ random characters, generate with `openssl rand -base64 48`) |
+| `WHATSAPP_APP_SECRET` | 16+ characters to verify WhatsApp webhook signatures (shorter counts as unset) |
 | `REPORT_RETENTION_DAYS` | `7` unless `/security` says otherwise |
 
 `TRUST_PROXY_HOPS` matters. The rate limiter keys each visitor by the entry that your own proxies wrote. If the value is too low, everyone behind the same proxy shares one limit. If it is too high, visitors can forge their address and get around the limit.

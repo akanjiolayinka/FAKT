@@ -26,6 +26,7 @@ export function VerifyForm({ initialReport = "" }: { initialReport?: string }) {
     if (!file) return;
     if (file.size > 25 * 1024 * 1024) {
       setHash("");
+      setFileName("");
       setResult({ kind: "error", message: "That file is too large. Choose one under 25 MB." });
       return;
     }
@@ -72,8 +73,15 @@ export function VerifyForm({ initialReport = "" }: { initialReport?: string }) {
       </div>
       <div className="field">
         <label className="label" htmlFor="file">File to compare</label>
-        <input id="file" className="input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => pick(e.target.files?.[0])} />
-        <p className="help">The fingerprint is worked out on your device. The file is not uploaded.</p>
+        <div className="file-pick">
+          <span className="file-pick-control">
+            <input id="file" className="file-pick-input" type="file" accept="image/jpeg,image/png,image/webp"
+              aria-describedby="file-name file-help" onChange={(e) => pick(e.target.files?.[0])} />
+            <span className="btn btn-secondary" aria-hidden="true">Choose a file</span>
+          </span>
+          <span id="file-name" className="file-pick-name">{fileName || "No file chosen"}</span>
+        </div>
+        <p id="file-help" className="help">The fingerprint is worked out on your device. The file is not uploaded.</p>
         {hash ? <p className="t-mono" aria-label={`Fingerprint of ${fileName}`}>{hash}</p> : null}
       </div>
       <div><button type="submit" className="btn btn-primary btn-block" disabled={busy}>{busy ? "Checking." : "Compare"}</button></div>

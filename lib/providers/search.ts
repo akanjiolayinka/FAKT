@@ -50,6 +50,8 @@ export class TavilySearch implements SearchProvider {
           ...(this.opts.country ? { country: this.opts.country } : {}),
         }),
         signal: AbortSignal.timeout(this.timeoutMs),
+        // Never follow a redirect with the API key attached.
+        redirect: "error",
       });
     } catch (e) {
       const name = (e as { name?: string })?.name;

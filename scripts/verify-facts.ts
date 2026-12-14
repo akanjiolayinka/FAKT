@@ -5,11 +5,12 @@
  * Exits 1 on any mismatch. Fetches only the fixed official URLs in lib/facts/registry.ts.
  */
 import { REFERENCE_FACTS } from "../lib/facts/registry.ts";
+import { safeFetchText } from "../lib/security/ssrf.ts";
 
 async function pageText(url: string): Promise<string> {
-  const res = await fetch(url, { headers: { "user-agent": "FAKT-fact-check" }, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.text())
+  // Same guard as submitted links: public address only, redirects re-checked, size and time capped.
+  const res = await safeFetchText(url, { timeoutMs: 20_000, maxBytes: 3_000_000 });
+  return res.body
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&amp;/g, "&")

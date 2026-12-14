@@ -228,7 +228,7 @@ export function Dashboard() {
 
     const fetchOne = async (it: HistoryItem) => {
       try {
-        const res = await fetch(`/api/investigations/${it.id}`, { signal: AbortSignal.timeout(8000) });
+        const res = await fetch(`/api/investigations/${encodeURIComponent(it.id)}`, { signal: AbortSignal.timeout(8000) });
         if (!res.ok) return null;
         return (await res.json()) as { status: string; report?: Report };
       } catch {

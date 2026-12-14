@@ -3,6 +3,7 @@ import { getConfig } from "../../../lib/config.ts";
 import { BodyTooLargeError, readBodyWithLimit } from "../../../lib/security/body.ts";
 import { handleIncoming, SeenIds } from "../../../lib/messaging/core.ts";
 import { parseWebhook, sendWhatsApp, signatureValid, type WhatsAppBody } from "../../../lib/messaging/whatsapp.ts";
+import { secretMatches } from "../../../lib/messaging/telegram.ts";
 import { logEvent, safeErrorCode } from "../../../lib/log.ts";
 
 const g = globalThis as unknown as { __faktWaSeen?: SeenIds };
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
   if (!cfg) return new NextResponse(null, { status: 404 });
   const q = new URL(req.url).searchParams;
   const challenge = q.get("hub.challenge") ?? "";
-  if (q.get("hub.mode") !== "subscribe" || q.get("hub.verify_token") !== cfg.whatsappVerifyToken || !/^[A-Za-z0-9_-]{1,100}$/.test(challenge)) {
+  if (q.get("hub.mode") !== "subscribe" || !secretMatches(q.get("hub.verify_token"), cfg.whatsappVerifyToken) ||!/^[A-Za-z0-9_-]{1,100}$/.test(challenge)) {
     return new NextResponse(null, { status: 403 });
   }
   return new NextResponse(challenge, { status: 200, headers: { "content-type": "text/plain" } });
