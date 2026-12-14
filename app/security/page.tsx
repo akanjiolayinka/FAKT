@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: "Security" };
 const PRACTICES = [
   { title: "Nothing loads from other sites", body: "No trackers, ads, analytics or outside fonts. Our content security policy blocks every outside origin, so a compromised third party cannot run code here." },
   { title: "Links are checked before we open them", body: "We only open public web pages. Private, internal and cloud-metadata addresses are blocked, redirects are re-checked, and downloads are limited in size and time." },
-  { title: "Files are checked, fingerprinted and not kept", body: "Uploads are identified by their content, not their name. Images have hidden data such as GPS location removed. Short recordings are only fingerprinted and their length read; the sound and picture are not examined. Every submission gets a SHA-256 fingerprint so a report can be matched to the exact file later, and the file itself is never saved." },
+  { title: "Files are checked, fingerprinted and not kept", body: "Uploads are identified by their content, not their name. Images have hidden data such as GPS location removed. Short recordings are fingerprinted and their length read; by default the sound and picture are not examined. Every submission gets a SHA-256 fingerprint so a report can be matched to the exact file later, and the file itself is never saved." },
+  { title: "Reading words from a file is opt-in", body: "Only when you press the button to get the words from a file are recordings sent to Groq for speech-to-text, or screenshots sent to Groq's image model after hidden data is removed. Groq is asked not to keep them per its API terms, and FAKT stores only the text you check, like any message." },
   { title: "AI marks are read, not guessed", body: "Files are scanned in memory for AI tags and Content Credentials, then discarded. Tags are clues, never proof, and a file only goes to Google's AI-image detector if the server is set up for it and you tick the box." },
   { title: "Every source is real", body: "A source only appears in a report if we actually retrieved it. If the AI cites something we did not find, it is dropped. Pages we read are treated as data, never as instructions." },
   { title: "Reports are private by default", body: "Report links are long and random. You can delete a report at any time and it is removed from our server." },
@@ -54,7 +55,7 @@ export default async function SecurityPage() {
               </li>
             ))}
             <li className="card">
-              <p className="card-index">08</p>
+              <p className="card-index">{String(PRACTICES.length + 1).padStart(2, "0")}</p>
               <h2 className="t-card-title">How long we keep things</h2>
               <p className="t-secondary">
                 Reports and what you submitted are deleted automatically after {days} days, or sooner if you delete them. Your
