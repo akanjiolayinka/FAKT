@@ -32,7 +32,7 @@ export type Deps = {
  * Bump when a change to the pipeline's logic should stop older cached reports being reused
  * (prompts, weighing rules, label checks). Model, country and fact changes are picked up automatically.
  */
-export const PIPELINE_REVISION = "2026-12-12.2";
+export const PIPELINE_REVISION = "2026-12-14.1";
 
 /** Identifies the pipeline that made a report, so a fix or a model change is not hidden behind the cache. */
 export function pipelineTag(cfg: Config): string {

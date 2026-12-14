@@ -3,6 +3,11 @@ import type { Retrieved } from "./retrieve.ts";
 
 const LABELS: Label[] = ["supported", "contradicted", "misleading", "inconclusive", "review"];
 const STANCES: Stance[] = ["supports", "contradicts", "context"];
+/** The prompt asks for "backs" / "refutes" (clearer to the model about direction); older words still count. */
+const STANCE_WORDS: Record<string, Stance> = { backs: "supports", refutes: "contradicts", supports: "supports", contradicts: "contradicts", context: "context" };
+function stanceOf(v: unknown): Stance {
+  return typeof v === "string" && Object.hasOwn(STANCE_WORDS, v) ? STANCE_WORDS[v] : "context";
+}
 
 const isLabel = (v: unknown): v is Label => typeof v === "string" && (LABELS as string[]).includes(v);
 const isStance = (v: unknown): v is Stance => typeof v === "string" && (STANCES as string[]).includes(v);
@@ -53,6 +58,13 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
   if (!Array.isArray(obj.c)) throw new BadModelOutput("bad_shape");
 
   const byRef = new Map(retrieved.map((r) => [r.ref, r]));
+  // Models sometimes cite an official fact by its heading instead of its ref. Accept that only when the
+  // claim has exactly one official fact, so the citation still points at something we retrieved.
+  const referenceByName = (cited: string, claimId: string) => {
+    if (!/^\s*\[?\s*official reference\s*\]?\s*$/i.test(cited)) return undefined;
+    const refs = retrieved.filter((r) => r.claimId === claimId && r.reference);
+    return refs.length === 1 ? refs[0] : undefined;
+  };
   const perClaim: ClaimResult[] = [];
   let droppedCitations = false;
 
@@ -62,7 +74,7 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
     const used = new Set<string>();
     if (item && Array.isArray(item.e)) {
       for (const e of item.e as Record<string, unknown>[]) {
-        const r = typeof e?.r === "string" ? byRef.get(e.r) : undefined;
+        const r = typeof e?.r === "string" ? (byRef.get(e.r) ?? referenceByName(e.r, claim.id)) : undefined;
         if (!r || r.claimId !== claim.id || used.has(r.ref)) {
           droppedCitations = true;
           continue; // drop citations we never retrieved
@@ -74,7 +86,7 @@ export function buildReport(raw: string, claims: Claim[], retrieved: Retrieved[]
           url: r.url,
           date: r.date,
           excerpt: r.excerpt,
-          stance: isStance(e.st) ? e.st : "context",
+          stance: stanceOf(e.st),
           ...(r.reference ? { reference: true } : {}),
         });
       }

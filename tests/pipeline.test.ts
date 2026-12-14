@@ -262,9 +262,9 @@ test("the compare prompt marks curated official facts so newer official position
     { ref: "e1", claimId: "c1", source: "Some News", url: "https://news.example/a", date: "2026-02-13", excerpt: "Set for February.", stance: "context", authority: 2 },
     { ref: "e2", claimId: "c1", source: "INEC", url: "https://inecnigeria.org/elections/calendar", date: "2026-12-12", excerpt: "January 16, 2027", stance: "context", authority: 5, reference: true },
   ], { tokens: 0 });
-  expect(seen).toContain("[e2] OFFICIAL REFERENCE, INEC (checked 2026-12-12): January 16, 2027");
+  expect(seen).toContain("[e2] INEC, official reference (checked 2026-12-12): January 16, 2027");
   expect(seen).toContain("[e1] Some News (2026-02-13): Set for February.");
-  expect(COMPARE_SYSTEM).toContain("OFFICIAL REFERENCE");
+  expect(COMPARE_SYSTEM).toContain("An official reference is copied");
 });
 
 test("the extract prompt carries the election country and today's date when given", async () => {
@@ -293,4 +293,17 @@ test("a cached report is reused only while the pipeline (models, country, facts,
   expect((await createInvestigation({ kind: "text", text }, d2)).cached).toBe(false);
   const d3 = deps({ store, cfg: { ...getConfig(), electionCountry: "ghana" } });
   expect((await createInvestigation({ kind: "text", text }, d3)).cached).toBe(false);
+});
+
+test("a citation of the official fact by its heading counts only when the claim has exactly one official fact", () => {
+  const c: Claim[] = [{ id: "c1", text: "Election set for February 2027", query: "q" }];
+  const news = { ref: "e1", claimId: "c1", source: "News", url: "https://news.example/a", date: "2026-02-13", excerpt: "February.", stance: "context" as const, authority: 2 };
+  const ref = (n: number) => ({ ref: `e${n}`, claimId: "c1", source: "INEC", url: `https://inecnigeria.org/${n}`, date: "2026-12-13", excerpt: "January 16, 2027", stance: "context" as const, authority: 5, reference: true });
+  const raw = JSON.stringify({ o: "contradicted", s: "s", x: "x", c: [{ i: "c1", l: "contradicted", n: "n", e: [{ r: "e1", st: "context" }, { r: "OFFICIAL REFERENCE", st: "contradicts" }] }], g: [] });
+  const one = buildReport(raw, c, [news, ref(2)]);
+  expect(one.perClaim[0].evidence.map((e) => e.url)).toContain("https://inecnigeria.org/2");
+  const two = buildReport(raw, c, [news, ref(2), ref(3)]);
+  expect(two.perClaim[0].evidence.some((e) => e.url.startsWith("https://inecnigeria.org"))).toBe(false);
+  const made = buildReport(raw.replace("OFFICIAL REFERENCE", "INEC website"), c, [news, ref(2)]);
+  expect(made.perClaim[0].evidence.some((e) => e.url.startsWith("https://inecnigeria.org"))).toBe(false);
 });

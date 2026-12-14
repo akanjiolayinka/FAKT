@@ -11,9 +11,11 @@ function evidenceBlock(claims: Claim[], retrieved: Retrieved[]): string {
     .map((c) => {
       const rows = retrieved
         .filter((r) => r.claimId === c.id)
+        // Official facts first: the model weighs what it reads first more reliably.
+        .sort((a, b) => Number(Boolean(b.reference)) - Number(Boolean(a.reference)))
         .map((r) =>
           r.reference
-            ? `[${r.ref}] OFFICIAL REFERENCE, ${r.source} (checked ${r.date}): ${r.excerpt}`
+            ? `[${r.ref}] ${r.source}, official reference (checked ${r.date}): ${r.excerpt}`
             : `[${r.ref}] ${r.source}${r.date ? ` (${r.date})` : ""}: ${r.excerpt}`,
         )
         .join("\n");
